@@ -94,6 +94,8 @@ python -m pip install -e '.[market-data,kronos]'
 scripts/run_posttraining_audit.sh
 ```
 
+The script expects the `market-forecast-audit` package to be installed in the active environment. It does not install packages or modify the Python environment.
+
 The generated report gives negative evidence for this setup. Kronos-mini had higher five-day log-return error than the last-value and historical-drift baselines. Read the report for the scope and limits. Do not interpret forecast scores as evidence of trading profit.
 
 The script fetches the pinned dataset and the pinned upstream Kronos source. Hugging Face model and tokenizer revisions are resolved and recorded in the Kronos forecast sidecar. The command uses CPU inference and a fixed seed. It writes all downloaded data and generated CSV files to paths under `/tmp`. No API key is used.
