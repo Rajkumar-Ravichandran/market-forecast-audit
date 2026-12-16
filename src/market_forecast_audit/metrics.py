@@ -1,0 +1,219 @@
+"""Return-space scores, cross-sectional RankIC, and paired block bootstrap."""
+
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from dataclasses import dataclass
+from typing import Iterable
+
+import numpy as np
+
+from .forecast import Forecast, _validate_forecast_row
+
+
+@dataclass(frozen=True, slots=True)
+class BootstrapInterval:
+    mean_delta: float
+    lower: float
+    upper: float
+    date_count: int
+    block_length: int
+    resamples: int
+
+
+def evaluate_forecasts(
+    forecasts: Iterable[Forecast],
+    *,
+    baseline_name: str = "last-value",
+    block_length: int = 5,
+    resamples: int = 2_000,
+    seed: int = 113,
+) -> dict[str, object]:
+    """Score forecast returns and compare MAE with a baseline by date blocks."""
+    rows = list(forecasts)
+    if not rows:
+        raise ValueError("forecasts must not be empty")
+    if (
+        isinstance(block_length, bool)
+        or not isinstance(block_length, int)
+        or block_length < 1
+        or isinstance(resamples, bool)
+        or not isinstance(resamples, int)
+        or resamples < 100
+        or isinstance(seed, bool)
+        or not isinstance(seed, int)
+        or seed < 0
+    ):
+        raise ValueError("block_length and seed must be positive, with at least 100 resamples")
+
+    by_model: dict[str, list[Forecast]] = defaultdict(list)
+    for row in rows:
+        _validate_forecast(row)
+        by_model[row.model].append(row)
+    if baseline_name not in by_model:
+        raise ValueError(f"baseline model {baseline_name!r} is missing")
+
+    metrics = {name: _model_metrics(model_rows) for name, model_rows in sorted(by_model.items())}
+    baseline = _index_forecasts(by_model[baseline_name])
+    comparisons: dict[str, object] = {}
+    for model_name, model_rows in sorted(by_model.items()):
+        if model_name == baseline_name:
+            continue
+        model = _index_forecasts(model_rows)
+        shared = sorted(set(model) & set(baseline))
+        if not shared:
+            raise ValueError(f"model {model_name!r} has no forecast origins in common with the baseline")
+        daily_differences: dict[str, list[float]] = defaultdict(list)
+        for key in shared:
+            model_row, baseline_row = model[key], baseline[key]
+            if (
+                model_row.actual_close != baseline_row.actual_close
+                or model_row.origin_close != baseline_row.origin_close
+                or model_row.target_timestamp != baseline_row.target_timestamp
+            ):
+                raise ValueError(f"actual or origin prices differ for paired forecast {key}")
+            actual_return = math.log(model_row.actual_close / model_row.origin_close)
+            model_error = abs(math.log(model_row.predicted_close / model_row.origin_close) - actual_return)
+            baseline_error = abs(
+                math.log(baseline_row.predicted_close / baseline_row.origin_close) - actual_return
+            )
+            daily_differences[model_row.target_timestamp].append(model_error - baseline_error)
+        comparisons[model_name] = {
+            "against": baseline_name,
+            "paired_forecasts": len(shared),
+            "mae_delta_ci": _bootstrap_as_dict(
+                _block_bootstrap_interval(
+                    daily_differences,
+                    block_length=block_length,
+                    resamples=resamples,
+                    seed=seed,
+                )
+            ),
+        }
+
+    return {
+        "baseline": baseline_name,
+        "origin_date_range": [
+            min(row.origin_timestamp[:10] for row in rows),
+            max(row.origin_timestamp[:10] for row in rows),
+        ],
+        "target_date_range": [
+            min(row.target_timestamp[:10] for row in rows),
+            max(row.target_timestamp[:10] for row in rows),
+        ],
+        "models": metrics,
+        "paired_comparisons": comparisons,
+        "interpretation": "Negative MAE delta favors the compared model. Forecast scores do not establish trading returns.",
+    }
+
+
+def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
+    absolute_errors: list[float] = []
+    squared_errors: list[float] = []
+    direction_hits: list[bool] = []
+    grouped: dict[str, list[Forecast]] = defaultdict(list)
+    for row in rows:
+        actual_return = math.log(row.actual_close / row.origin_close)
+        predicted_return = math.log(row.predicted_close / row.origin_close)
+        error = predicted_return - actual_return
+        absolute_errors.append(abs(error))
+        squared_errors.append(error * error)
+        direction_hits.append((predicted_return >= 0) == (actual_return >= 0))
+        grouped[row.target_timestamp].append(row)
+
+    rank_correlations: list[float] = []
+    for same_date in grouped.values():
+        if len(same_date) < 3:
+            continue
+        actual = [math.log(row.actual_close / row.origin_close) for row in same_date]
+        predicted = [math.log(row.predicted_close / row.origin_close) for row in same_date]
+        correlation = _spearman(actual, predicted)
+        if correlation is not None:
+            rank_correlations.append(correlation)
+
+    return {
+        "forecast_count": len(rows),
+        "log_return_mae": float(np.mean(absolute_errors)),
+        "log_return_rmse": float(np.sqrt(np.mean(squared_errors))),
+        "directional_accuracy": float(np.mean(direction_hits)),
+        "mean_cross_sectional_rank_ic": (
+            float(np.mean(rank_correlations)) if rank_correlations else None
+        ),
+        "rank_ic_date_count": len(rank_correlations),
+    }
+
+
+def _index_forecasts(rows: list[Forecast]) -> dict[tuple[str, str, int], Forecast]:
+    indexed: dict[tuple[str, str, int], Forecast] = {}
+    for row in rows:
+        key = (row.asset, row.origin_timestamp, row.horizon)
+        if key in indexed:
+            raise ValueError(f"duplicate model forecast for asset, origin, and horizon: {key}")
+        indexed[key] = row
+    return indexed
+
+
+def _validate_forecast(row: Forecast) -> None:
+    _validate_forecast_row(row)
+
+
+def _average_ranks(values: list[float]) -> np.ndarray:
+    order = np.argsort(values, kind="mergesort")
+    ranks = np.empty(len(values), dtype=float)
+    start = 0
+    while start < len(order):
+        end = start + 1
+        while end < len(order) and values[order[end]] == values[order[start]]:
+            end += 1
+        ranks[order[start:end]] = (start + 1 + end) / 2
+        start = end
+    return ranks
+
+
+def _spearman(left: list[float], right: list[float]) -> float | None:
+    left_ranks = _average_ranks(left)
+    right_ranks = _average_ranks(right)
+    if np.ptp(left_ranks) == 0 or np.ptp(right_ranks) == 0:
+        return None
+    return float(np.corrcoef(left_ranks, right_ranks)[0, 1])
+
+
+def _block_bootstrap_interval(
+    daily_differences: dict[str, list[float]], *, block_length: int, resamples: int, seed: int
+) -> BootstrapInterval:
+    dates = sorted(daily_differences)
+    if len(dates) < 2:
+        raise ValueError("paired block bootstrap requires at least two target dates")
+    daily_values = np.array(
+        [np.mean(daily_differences[date]) for date in dates], dtype=float
+    )
+    block_length = min(block_length, len(dates))
+    rng = np.random.default_rng(seed)
+    means = np.empty(resamples, dtype=float)
+    for sample_index in range(resamples):
+        selected: list[int] = []
+        while len(selected) < len(dates):
+            start = int(rng.integers(0, len(dates)))
+            selected.extend((start + offset) % len(dates) for offset in range(block_length))
+        means[sample_index] = daily_values[selected[: len(dates)]].mean()
+    lower, upper = np.quantile(means, (0.025, 0.975))
+    return BootstrapInterval(
+        mean_delta=float(daily_values.mean()),
+        lower=float(lower),
+        upper=float(upper),
+        date_count=len(dates),
+        block_length=block_length,
+        resamples=resamples,
+    )
+
+
+def _bootstrap_as_dict(interval: BootstrapInterval) -> dict[str, float | int]:
+    return {
+        "mean_delta": interval.mean_delta,
+        "lower": interval.lower,
+        "upper": interval.upper,
+        "date_count": interval.date_count,
+        "block_length": interval.block_length,
+        "resamples": interval.resamples,
+    }
