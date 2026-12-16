@@ -4,7 +4,14 @@
     "baseline": "last-value",
     "block_length": 4,
     "resamples": 10000,
-    "seed": 113
+    "seed": 113,
+    "sensitivity_block_lengths": [
+      1,
+      2,
+      4,
+      8,
+      16
+    ]
   },
   "forecast_run_metadata": [
     {
@@ -173,6 +180,48 @@
         "resamples": 10000,
         "upper": 0.018223398698962893
       },
+      "mae_delta_ci_sensitivity": {
+        "1": {
+          "block_length": 1,
+          "date_count": 178,
+          "lower": 0.011512558013543776,
+          "mean_delta": 0.014573901900271646,
+          "resamples": 10000,
+          "upper": 0.017611396144065917
+        },
+        "16": {
+          "block_length": 16,
+          "date_count": 178,
+          "lower": 0.011414356342616958,
+          "mean_delta": 0.014573901900271646,
+          "resamples": 10000,
+          "upper": 0.01820129717249327
+        },
+        "2": {
+          "block_length": 2,
+          "date_count": 178,
+          "lower": 0.011385405760356881,
+          "mean_delta": 0.014573901900271646,
+          "resamples": 10000,
+          "upper": 0.01794207429673356
+        },
+        "4": {
+          "block_length": 4,
+          "date_count": 178,
+          "lower": 0.011194772677419978,
+          "mean_delta": 0.014573901900271646,
+          "resamples": 10000,
+          "upper": 0.018223398698962893
+        },
+        "8": {
+          "block_length": 8,
+          "date_count": 178,
+          "lower": 0.01106144290930099,
+          "mean_delta": 0.014573901900271646,
+          "resamples": 10000,
+          "upper": 0.01826174763196273
+        }
+      },
       "paired_forecasts": 1780
     },
     "historical-drift": {
@@ -184,6 +233,48 @@
         "mean_delta": 0.002893006827485715,
         "resamples": 10000,
         "upper": 0.004683596027349625
+      },
+      "mae_delta_ci_sensitivity": {
+        "1": {
+          "block_length": 1,
+          "date_count": 178,
+          "lower": 0.0010665481984757465,
+          "mean_delta": 0.002893006827485715,
+          "resamples": 10000,
+          "upper": 0.00471086255679456
+        },
+        "16": {
+          "block_length": 16,
+          "date_count": 178,
+          "lower": 0.0013086264640048426,
+          "mean_delta": 0.002893006827485715,
+          "resamples": 10000,
+          "upper": 0.004570019359776729
+        },
+        "2": {
+          "block_length": 2,
+          "date_count": 178,
+          "lower": 0.0012157212722455444,
+          "mean_delta": 0.002893006827485715,
+          "resamples": 10000,
+          "upper": 0.004600344199949321
+        },
+        "4": {
+          "block_length": 4,
+          "date_count": 178,
+          "lower": 0.0011310964751715393,
+          "mean_delta": 0.002893006827485715,
+          "resamples": 10000,
+          "upper": 0.004683596027349625
+        },
+        "8": {
+          "block_length": 8,
+          "date_count": 178,
+          "lower": 0.0011598022946468366,
+          "mean_delta": 0.002893006827485715,
+          "resamples": 10000,
+          "upper": 0.004633159949687965
+        }
       },
       "paired_forecasts": 1780
     }

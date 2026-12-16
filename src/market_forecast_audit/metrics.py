@@ -27,6 +27,7 @@ def evaluate_forecasts(
     *,
     baseline_name: str = "last-value",
     block_length: int = 5,
+    sensitivity_block_lengths: Iterable[int] = (),
     resamples: int = 2_000,
     seed: int = 113,
 ) -> dict[str, object]:
@@ -34,6 +35,7 @@ def evaluate_forecasts(
     rows = list(forecasts)
     if not rows:
         raise ValueError("forecasts must not be empty")
+    sensitivity_lengths = tuple(sensitivity_block_lengths)
     if (
         isinstance(block_length, bool)
         or not isinstance(block_length, int)
@@ -46,6 +48,13 @@ def evaluate_forecasts(
         or seed < 0
     ):
         raise ValueError("block_length and seed must be positive, with at least 100 resamples")
+    if any(
+        isinstance(length, bool) or not isinstance(length, int) or length < 1
+        for length in sensitivity_lengths
+    ):
+        raise ValueError("sensitivity block lengths must be positive integers")
+    if len(set(sensitivity_lengths)) != len(sensitivity_lengths):
+        raise ValueError("sensitivity block lengths must be unique")
 
     by_model: dict[str, list[Forecast]] = defaultdict(list)
     for row in rows:
@@ -82,7 +91,7 @@ def evaluate_forecasts(
                 math.log(baseline_row.predicted_close / baseline_row.origin_close) - actual_return
             )
             daily_differences[model_row.target_timestamp].append(model_error - baseline_error)
-        comparisons[model_name] = {
+        comparison: dict[str, object] = {
             "against": baseline_name,
             "paired_forecasts": len(shared),
             "mae_delta_ci": _bootstrap_as_dict(
@@ -94,6 +103,19 @@ def evaluate_forecasts(
                 )
             ),
         }
+        if sensitivity_lengths:
+            comparison["mae_delta_ci_sensitivity"] = {
+                str(length): _bootstrap_as_dict(
+                    _block_bootstrap_interval(
+                        daily_differences,
+                        block_length=length,
+                        resamples=resamples,
+                        seed=seed,
+                    )
+                )
+                for length in sensitivity_lengths
+            }
+        comparisons[model_name] = comparison
 
     return {
         "baseline": baseline_name,
