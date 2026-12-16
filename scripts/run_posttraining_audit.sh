@@ -1,0 +1,41 @@
+#!/bin/sh
+set -eu
+
+PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+DATA_FILE=${DATA_FILE:-/tmp/market-forecast-audit-binance-2024-2026.csv}
+KRONOS_DIR=${KRONOS_DIR:-/tmp/Kronos}
+OUTPUT_DIR=${OUTPUT_DIR:-/tmp/market-forecast-audit-run}
+KRONOS_COMMIT=67b630e67f6a18c9e9be918d9b4337c960db1e9a
+
+cd "$PROJECT_ROOT"
+python scripts/prepare_binance_data.py --output "$DATA_FILE"
+
+if [ ! -d "$KRONOS_DIR/.git" ]; then
+    git clone https://github.com/shiyu-coder/Kronos.git "$KRONOS_DIR"
+fi
+git -C "$KRONOS_DIR" checkout --detach "$KRONOS_COMMIT"
+
+mkdir -p "$OUTPUT_DIR"
+market-audit kronos "$DATA_FILE" "$OUTPUT_DIR/kronos.csv" \
+    --upstream-repo "$KRONOS_DIR" \
+    --lookback 90 \
+    --horizon 5 \
+    --stride 5 \
+    --evaluation-start 2024-07-01 \
+    --evaluation-end 2026-12-08 \
+    --sample-count 1 \
+    --temperature 0.6 \
+    --top-p 0.9 \
+    --device cpu \
+    --seed 113
+market-audit baseline "$DATA_FILE" "$OUTPUT_DIR/baselines.csv" \
+    --lookback 90 \
+    --horizon 5 \
+    --stride 5 \
+    --evaluation-start 2024-07-01 \
+    --evaluation-end 2026-12-08
+market-audit evaluate "$OUTPUT_DIR/baselines.csv" "$OUTPUT_DIR/kronos.csv" \
+    --report "$OUTPUT_DIR/report.json" \
+    --block-length 4 \
+    --resamples 10000 \
+    --seed 113
