@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the repository."
+title: "Market Forecast Audit"
+type: software
+license: MIT
+authors:
+  - family-names: Ravichandran
+    given-names: Rajkumar
+repository-code: "https://github.com/Rajkumar-Ravichandran/market-forecast-audit"
