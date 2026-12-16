@@ -1,4 +1,7 @@
 {
+  "analysis_notes": [
+    "Block-length sensitivity was added after the original four-date result was available. Treat it as exploratory, not as a confirmatory test."
+  ],
   "baseline": "last-value",
   "config": {
     "baseline": "last-value",

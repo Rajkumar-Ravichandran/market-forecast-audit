@@ -22,7 +22,7 @@ Selected per-asset Kronos-mini MAE values were 0.10989 for ZECUSDT, 0.09003 for 
 
 ## Block-length sensitivity
 
-The paired 95% interval remains above zero for both Kronos-mini and historical drift across all tested block lengths. Positive MAE delta means higher error than last-value. These are sensitivity checks on the same fixed forecast panel. They do not add new independent data or account for model or asset selection.
+The paired 95% interval remains above zero for both Kronos-mini and historical drift across all tested block lengths. Positive MAE delta means higher error than last-value. These are sensitivity checks on the same fixed forecast panel. They do not add new independent data or account for model or asset selection. I added this check after the original four-date result was available. Treat it as exploratory, not as a confirmatory test.
 
 | Block length (target dates) | Model | MAE delta | 95% interval |
 | ---: | --- | ---: | ---: |

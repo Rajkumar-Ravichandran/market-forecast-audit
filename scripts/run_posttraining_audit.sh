@@ -51,3 +51,17 @@ market-audit evaluate "$OUTPUT_DIR/baselines.csv" "$OUTPUT_DIR/kronos.csv" \
     --sensitivity-block-lengths 1 2 4 8 16 \
     --resamples 10000 \
     --seed 113
+
+python - "$OUTPUT_DIR/report.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+report_path = Path(sys.argv[1])
+report = json.loads(report_path.read_text(encoding="utf-8"))
+report["analysis_notes"] = [
+    "Block-length sensitivity was added after the original four-date result was available. "
+    "Treat it as exploratory, not as a confirmatory test."
+]
+report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+PY
