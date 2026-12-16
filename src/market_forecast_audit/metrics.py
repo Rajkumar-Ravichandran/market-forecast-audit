@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
 import numpy as np
 
@@ -56,8 +56,11 @@ def evaluate_forecasts(
 
     metrics = {name: _model_metrics(model_rows) for name, model_rows in sorted(by_model.items())}
     baseline = _index_forecasts(by_model[baseline_name])
+    dispersion_labels = _dispersion_labels(by_model[baseline_name])
     comparisons: dict[str, object] = {}
+    slices: dict[str, object] = {}
     for model_name, model_rows in sorted(by_model.items()):
+        slices[model_name] = _slice_metrics(model_rows, dispersion_labels)
         if model_name == baseline_name:
             continue
         model = _index_forecasts(model_rows)
@@ -103,6 +106,7 @@ def evaluate_forecasts(
             max(row.target_timestamp[:10] for row in rows),
         ],
         "models": metrics,
+        "slice_metrics": slices,
         "paired_comparisons": comparisons,
         "interpretation": "Negative MAE delta favors the compared model. Forecast scores do not establish trading returns.",
     }
@@ -141,6 +145,50 @@ def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
             float(np.mean(rank_correlations)) if rank_correlations else None
         ),
         "rank_ic_date_count": len(rank_correlations),
+    }
+
+
+def _slice_metrics(
+    rows: list[Forecast], dispersion_labels: dict[tuple[str, int], str]
+) -> dict[str, object]:
+    by_asset: dict[str, list[Forecast]] = defaultdict(list)
+    by_horizon: dict[int, list[Forecast]] = defaultdict(list)
+    by_year: dict[str, list[Forecast]] = defaultdict(list)
+    by_dispersion: dict[str, list[Forecast]] = defaultdict(list)
+    for row in rows:
+        by_asset[row.asset].append(row)
+        by_horizon[row.horizon].append(row)
+        by_year[row.target_timestamp[:4]].append(row)
+        period = (row.target_timestamp, row.horizon)
+        by_dispersion[dispersion_labels.get(period, "unpaired")].append(row)
+    return {
+        "by_asset": {key: _model_metrics(value) for key, value in sorted(by_asset.items())},
+        "by_horizon": {
+            str(key): _model_metrics(value) for key, value in sorted(by_horizon.items())
+        },
+        "by_target_year": {
+            key: _model_metrics(value) for key, value in sorted(by_year.items())
+        },
+        "by_cross_sectional_dispersion": {
+            key: _model_metrics(value) for key, value in sorted(by_dispersion.items())
+        },
+    }
+
+
+def _dispersion_labels(rows: list[Forecast]) -> dict[tuple[str, int], str]:
+    returns_by_period: dict[tuple[str, int], list[float]] = defaultdict(list)
+    for row in rows:
+        period = (row.target_timestamp, row.horizon)
+        returns_by_period[period].append(math.log(row.actual_close / row.origin_close))
+    dispersion = {
+        period: float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
+        for period, values in returns_by_period.items()
+    }
+    ranked = sorted(dispersion, key=lambda period: (dispersion[period], period))
+    count = len(ranked)
+    labels = ("low", "middle", "high")
+    return {
+        period: labels[min(2, (rank * 3) // count)] for rank, period in enumerate(ranked)
     }
 
 

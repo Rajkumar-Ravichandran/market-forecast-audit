@@ -1,14 +1,14 @@
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from market_forecast_audit.forecast import Forecast
 from market_forecast_audit.metrics import evaluate_forecasts
 
 
 class ForecastEvaluationTests(unittest.TestCase):
-    def forecasts(self, dates=8):
+    def forecasts(self, dates=8, start=None):
         rows = []
-        start = datetime(2025, 1, 1, tzinfo=timezone.utc)
+        start = start or datetime(2025, 1, 1, tzinfo=UTC)
         actual_factors = (1.10, 1.00, 0.90)
         predicted_factors = (1.09, 1.01, 0.91)
         for day in range(dates):
@@ -45,6 +45,25 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertLessEqual(interval["lower"], interval["mean_delta"])
         self.assertGreaterEqual(interval["upper"], interval["mean_delta"])
         self.assertEqual(interval["date_count"], 8)
+
+        slices = report["slice_metrics"]["candidate"]
+        self.assertEqual(slices["by_asset"]["AAA"]["forecast_count"], 8)
+        self.assertEqual(slices["by_horizon"]["1"]["forecast_count"], 24)
+        self.assertEqual(slices["by_target_year"]["2025"]["forecast_count"], 24)
+        dispersion = slices["by_cross_sectional_dispersion"]
+        self.assertEqual(
+            sum(group["rank_ic_date_count"] for group in dispersion.values()), 8
+        )
+        self.assertEqual(set(dispersion), {"low", "middle", "high"})
+
+    def test_reports_target_year_slices_across_a_calendar_boundary(self):
+        start = datetime(2025, 12, 30, tzinfo=UTC)
+        report = evaluate_forecasts(self.forecasts(dates=4, start=start), resamples=200, seed=19)
+
+        by_year = report["slice_metrics"]["candidate"]["by_target_year"]
+        self.assertIn("2025", by_year)
+        self.assertIn("2026", by_year)
+        self.assertEqual(sum(group["forecast_count"] for group in by_year.values()), 12)
 
     def test_bootstrap_is_reproducible_for_a_fixed_seed(self):
         first = evaluate_forecasts(self.forecasts(), resamples=250, seed=33)
