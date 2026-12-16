@@ -8,7 +8,7 @@ Financial forecast papers can report strong aggregate results while hiding model
 
 ## Status
 
-The local CSV validator, last-value and historical-drift baselines, log-return scores, cross-sectional RankIC, paired date-block bootstrap, retrospective result slices, and deterministic synthetic CLI run are implemented. The optional Kronos adapter is available. One post-training evaluation is complete. See its report and limits below.
+The local CSV validator, last-value and historical-drift baselines, log-return scores, cross-sectional RankIC, paired date-block bootstrap with block-length sensitivity, retrospective result slices, and deterministic synthetic CLI run are implemented. The optional Kronos adapter is available. One post-training evaluation is complete. See its report and limits below.
 
 ## Requirements
 
@@ -48,10 +48,11 @@ Validate the input and create two transparent baselines:
 ```bash
 market-audit validate prices.csv
 market-audit baseline prices.csv artifacts/baselines.csv --lookback 90 --horizon 5
-market-audit evaluate artifacts/baselines.csv --report artifacts/report.json --resamples 2000 --seed 113
+market-audit evaluate artifacts/baselines.csv --report artifacts/report.json \
+  --block-length 4 --sensitivity-block-lengths 1 2 4 8 16 --resamples 2000 --seed 113
 ```
 
-Forecast files use columns `asset,origin_timestamp,target_timestamp,horizon,origin_close,actual_close,model,predicted_close`. A model adapter can write the same format. The evaluator pairs model rows by asset, origin, and horizon. It rejects mismatched actual prices. It reports log-return MAE and RMSE, directional accuracy, cross-sectional RankIC, and a paired date-block bootstrap interval for MAE difference against `last-value`.
+Forecast files use columns `asset,origin_timestamp,target_timestamp,horizon,origin_close,actual_close,model,predicted_close`. A model adapter can write the same format. The evaluator pairs model rows by asset, origin, and horizon. It rejects mismatched actual prices. It reports log-return MAE and RMSE, directional accuracy, cross-sectional RankIC, and a paired date-block bootstrap interval for MAE difference against `last-value`. Optional block-length sensitivity reports the same paired interval for each requested length. Include the primary length in this list to compare it directly. The sensitivity analysis measures dependence on this bootstrap setting. It does not account for model selection, asset selection, or dataset selection.
 
 Render a saved report as a standalone SVG with no charting dependency:
 
@@ -72,7 +73,8 @@ market-audit kronos prices.csv artifacts/kronos.csv \
   --tokenizer-id NeoQuasar/Kronos-Tokenizer-2k
 market-audit baseline prices.csv artifacts/baselines.csv --lookback 256 --horizon 5
 market-audit evaluate artifacts/baselines.csv artifacts/kronos.csv \
-  --report artifacts/kronos-report.json
+  --report artifacts/kronos-report.json --block-length 4 \
+  --sensitivity-block-lengths 1 2 4 8 16 --resamples 10000 --seed 113
 ```
 
 Public model files download from Hugging Face on first use. They need no API key. The sample `lookback` is within the mini model context. Check the source repository and checkpoint model cards before use because upstream versions and license details can change. The command records the upstream commit, model and tokenizer revisions, data hash, settings, device, and seed in sidecar JSON files.
@@ -100,6 +102,6 @@ The generated report gives negative evidence for this setup. Kronos-mini had hig
 
 The script fetches the pinned dataset and the pinned upstream Kronos source. Hugging Face model and tokenizer revisions are resolved and recorded in the Kronos forecast sidecar. The command uses CPU inference and a fixed seed. It writes all downloaded data and generated CSV files to paths under `/tmp`. No API key is used.
 
-The [human-readable report](reports/kronos-mini-posttraining-crypto.md) and [machine-readable report](reports/kronos-mini-posttraining-crypto.json) record the data and forecast hashes, runtime versions, model and tokenizer revisions, source commit, sampling settings, and comparison limits. The [SVG summary](reports/kronos-mini-posttraining-crypto.svg) shows aggregate errors and paired uncertainty intervals. The reports include scores by asset, horizon, target year, and realized cross-sectional dispersion band. The dispersion bands use test-period outcomes for retrospective analysis. They are not information available at forecast time. The bootstrap interval resamples consecutive target-date blocks, with all assets for each date grouped together. The tested Kronos-mini checkpoint performed worse than both simple baselines on this evaluation window. This result applies only to this dataset, checkpoint, forecast setup, and period.
+The [human-readable report](reports/kronos-mini-posttraining-crypto.md) and [machine-readable report](reports/kronos-mini-posttraining-crypto.json) record the data and forecast hashes, runtime versions, model and tokenizer revisions, source commit, sampling settings, and comparison limits. The [SVG summary](reports/kronos-mini-posttraining-crypto.svg) shows aggregate errors and paired uncertainty intervals. The reports include scores by asset, horizon, target year, and realized cross-sectional dispersion band. The dispersion bands use test-period outcomes for retrospective analysis. They are not information available at forecast time. The bootstrap interval resamples consecutive target-date blocks, with all assets for each date grouped together. The report also shows a sensitivity check for block lengths from one to sixteen target dates. The tested Kronos-mini checkpoint performed worse than both simple baselines on this evaluation window across the tested block lengths. This result applies only to this dataset, checkpoint, forecast setup, and period.
 
 ![Forecast accuracy and paired error intervals](reports/kronos-mini-posttraining-crypto.svg)

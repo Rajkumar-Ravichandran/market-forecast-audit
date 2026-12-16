@@ -48,5 +48,6 @@ market-audit baseline "$DATA_FILE" "$OUTPUT_DIR/baselines.csv" \
 market-audit evaluate "$OUTPUT_DIR/baselines.csv" "$OUTPUT_DIR/kronos.csv" \
     --report "$OUTPUT_DIR/report.json" \
     --block-length 4 \
+    --sensitivity-block-lengths 1 2 4 8 16 \
     --resamples 10000 \
     --seed 113

@@ -60,6 +60,12 @@ def main() -> None:
     evaluate.add_argument("--report", type=Path, required=True)
     evaluate.add_argument("--baseline", default="last-value")
     evaluate.add_argument("--block-length", type=int, default=5)
+    evaluate.add_argument(
+        "--sensitivity-block-lengths",
+        type=int,
+        nargs="+",
+        help="also compute paired intervals for these block lengths",
+    )
     evaluate.add_argument("--resamples", type=int, default=2_000)
     evaluate.add_argument("--seed", type=int, default=113)
 
@@ -180,6 +186,7 @@ def main() -> None:
             ],
             baseline_name=args.baseline,
             block_length=args.block_length,
+            sensitivity_block_lengths=args.sensitivity_block_lengths or (),
             resamples=args.resamples,
             seed=args.seed,
         )
@@ -197,6 +204,7 @@ def main() -> None:
             "config": {
                 "baseline": args.baseline,
                 "block_length": args.block_length,
+                "sensitivity_block_lengths": args.sensitivity_block_lengths or [],
                 "resamples": args.resamples,
                 "seed": args.seed,
             },

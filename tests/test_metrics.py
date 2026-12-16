@@ -71,6 +71,36 @@ class ForecastEvaluationTests(unittest.TestCase):
 
         self.assertEqual(first["paired_comparisons"], second["paired_comparisons"])
 
+    def test_reports_block_length_sensitivity_with_the_primary_interval(self):
+        report = evaluate_forecasts(
+            self.forecasts(),
+            block_length=4,
+            sensitivity_block_lengths=(1, 2, 4, 8),
+            resamples=200,
+            seed=23,
+        )
+
+        comparison = report["paired_comparisons"]["candidate"]
+        sensitivity = comparison["mae_delta_ci_sensitivity"]
+        self.assertEqual(set(sensitivity), {"1", "2", "4", "8"})
+        self.assertEqual(sensitivity["4"], comparison["mae_delta_ci"])
+        for interval in sensitivity.values():
+            self.assertEqual(interval["date_count"], 8)
+            self.assertLessEqual(interval["lower"], interval["mean_delta"])
+            self.assertGreaterEqual(interval["upper"], interval["mean_delta"])
+
+    def test_rejects_invalid_or_duplicate_sensitivity_block_lengths(self):
+        for lengths in ((0,), (1, 1), (True,)):
+            with (
+                self.subTest(lengths=lengths),
+                self.assertRaisesRegex(ValueError, "sensitivity block lengths"),
+            ):
+                evaluate_forecasts(
+                    self.forecasts(),
+                    sensitivity_block_lengths=lengths,
+                    resamples=100,
+                )
+
     def test_rejects_missing_baseline_and_too_few_bootstrap_dates(self):
         with self.assertRaisesRegex(ValueError, "baseline model"):
             evaluate_forecasts(self.forecasts(), baseline_name="missing")

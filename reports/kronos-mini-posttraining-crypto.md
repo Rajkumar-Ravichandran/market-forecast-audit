@@ -20,6 +20,23 @@ Kronos-mini MAE by target year was 0.09031 in 2024, 0.07536 in 2025, and 0.07014
 
 Selected per-asset Kronos-mini MAE values were 0.10989 for ZECUSDT, 0.09003 for DOGEUSDT, 0.03373 for TRXUSDT, and 0.03911 for BCHUSDT. These differences show why an aggregate score can hide variation across assets. All per-asset, year, horizon, and dispersion metrics are available in the [machine-readable report](kronos-mini-posttraining-crypto.json).
 
+## Block-length sensitivity
+
+The paired 95% interval remains above zero for both Kronos-mini and historical drift across all tested block lengths. Positive MAE delta means higher error than last-value. These are sensitivity checks on the same fixed forecast panel. They do not add new independent data or account for model or asset selection.
+
+| Block length (target dates) | Model | MAE delta | 95% interval |
+| ---: | --- | ---: | ---: |
+| 1 | Kronos-mini | +0.01457 | [+0.01151, +0.01761] |
+| 1 | historical-drift | +0.00289 | [+0.00107, +0.00471] |
+| 2 | Kronos-mini | +0.01457 | [+0.01139, +0.01794] |
+| 2 | historical-drift | +0.00289 | [+0.00122, +0.00460] |
+| 4 | Kronos-mini | +0.01457 | [+0.01119, +0.01822] |
+| 4 | historical-drift | +0.00289 | [+0.00113, +0.00468] |
+| 8 | Kronos-mini | +0.01457 | [+0.01106, +0.01826] |
+| 8 | historical-drift | +0.00289 | [+0.00116, +0.00463] |
+| 16 | Kronos-mini | +0.01457 | [+0.01141, +0.01820] |
+| 16 | historical-drift | +0.00289 | [+0.00131, +0.00457] |
+
 ## Evaluation design
 
 - Data: 10 Binance spot pairs, daily candles, 1 January 2024 through 8 December 2026.
