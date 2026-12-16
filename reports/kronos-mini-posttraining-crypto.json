@@ -1,0 +1,637 @@
+{
+  "baseline": "last-value",
+  "config": {
+    "baseline": "last-value",
+    "block_length": 4,
+    "resamples": 10000,
+    "seed": 113
+  },
+  "forecast_run_metadata": [
+    {
+      "forecast_file": "baselines.csv",
+      "run": {
+        "config": {
+          "evaluation_end": "2026-12-08",
+          "evaluation_start": "2024-07-01",
+          "horizon": 5,
+          "lookback": 90,
+          "stride": 5
+        },
+        "input_manifest": {
+          "data_license": "CC0-1.0, as stated by the source repository",
+          "dataset": "https://github.com/Speirsy11/crypto-dataset",
+          "dataset_commit": "841a927536188d93d0e7d982654d7672d6c850a1",
+          "first_timestamp": "2024-01-01T00:00:00+00:00",
+          "interval": "1d",
+          "last_timestamp": "2026-12-08T00:00:00+00:00",
+          "output_sha256": "0925271073c6d03957781c79c8bbe9704b9d6edb0070f76baa2a815611c19ee9",
+          "partitions": 360,
+          "row_count": 10730,
+          "runtime_versions": {
+            "certifi": "2026.11.20",
+            "pandas": "3.1.2",
+            "pyarrow": "26.0.1",
+            "python": "3.15.3"
+          },
+          "symbols": [
+            "BTCUSDT",
+            "ETHUSDT",
+            "SOLUSDT",
+            "BNBUSDT",
+            "XRPUSDT",
+            "TRXUSDT",
+            "DOGEUSDT",
+            "ZECUSDT",
+            "ADAUSDT",
+            "BCHUSDT"
+          ],
+          "warning": "Verify the source terms and data lineage before reuse. The data is not included in this repository."
+        },
+        "input_sha256": "0925271073c6d03957781c79c8bbe9704b9d6edb0070f76baa2a815611c19ee9",
+        "model": "built-in baselines",
+        "output_sha256": "98ca82e0bd93bda416c2170f40bc5d3df73ca2cdf87d1955b8e945fffeb4ace6",
+        "runtime_versions": {
+          "huggingface-hub": "1.33.0",
+          "numpy": "2.5.5",
+          "pandas": "3.1.2",
+          "python": "3.15.3",
+          "torch": "2.15.0"
+        },
+        "schema_version": 1,
+        "tool_version": "0.1.0"
+      }
+    },
+    {
+      "forecast_file": "kronos.csv",
+      "run": {
+        "config": {
+          "device": "cpu",
+          "evaluation_end": "2026-12-08",
+          "evaluation_start": "2024-07-01",
+          "horizon": 5,
+          "lookback": 90,
+          "max_context": 2048,
+          "sample_count": 1,
+          "seed": 113,
+          "stride": 5,
+          "temperature": 0.6,
+          "top_p": 0.9
+        },
+        "input_manifest": {
+          "data_license": "CC0-1.0, as stated by the source repository",
+          "dataset": "https://github.com/Speirsy11/crypto-dataset",
+          "dataset_commit": "841a927536188d93d0e7d982654d7672d6c850a1",
+          "first_timestamp": "2024-01-01T00:00:00+00:00",
+          "interval": "1d",
+          "last_timestamp": "2026-12-08T00:00:00+00:00",
+          "output_sha256": "0925271073c6d03957781c79c8bbe9704b9d6edb0070f76baa2a815611c19ee9",
+          "partitions": 360,
+          "row_count": 10730,
+          "runtime_versions": {
+            "certifi": "2026.11.20",
+            "pandas": "3.1.2",
+            "pyarrow": "26.0.1",
+            "python": "3.15.3"
+          },
+          "symbols": [
+            "BTCUSDT",
+            "ETHUSDT",
+            "SOLUSDT",
+            "BNBUSDT",
+            "XRPUSDT",
+            "TRXUSDT",
+            "DOGEUSDT",
+            "ZECUSDT",
+            "ADAUSDT",
+            "BCHUSDT"
+          ],
+          "warning": "Verify the source terms and data lineage before reuse. The data is not included in this repository."
+        },
+        "input_sha256": "0925271073c6d03957781c79c8bbe9704b9d6edb0070f76baa2a815611c19ee9",
+        "model_id": "NeoQuasar/Kronos-mini",
+        "model_revision": "f4e68697d9d5aed55cef5c96aabc3376bcad9f81",
+        "output_sha256": "8eab78cd9c6f780552874a4bb73950234e8c2b62bea23c362f1b1a29ab178f9b",
+        "runtime_versions": {
+          "huggingface-hub": "1.33.0",
+          "numpy": "2.5.5",
+          "pandas": "3.1.2",
+          "python": "3.15.3",
+          "torch": "2.15.0"
+        },
+        "schema_version": 1,
+        "tokenizer_id": "NeoQuasar/Kronos-Tokenizer-2k",
+        "tokenizer_revision": "26966d0035065a0cae0ebad7af8ece35bc1fb51c",
+        "tool_version": "0.1.0",
+        "upstream_repository": "https://github.com/shiyu-coder/Kronos",
+        "upstream_revision": "67b630e67f6a18c9e9be918d9b4337c960db1e9a"
+      }
+    }
+  ],
+  "input_sha256": [
+    "98ca82e0bd93bda416c2170f40bc5d3df73ca2cdf87d1955b8e945fffeb4ace6",
+    "8eab78cd9c6f780552874a4bb73950234e8c2b62bea23c362f1b1a29ab178f9b"
+  ],
+  "interpretation": "Negative MAE delta favors the compared model. Forecast scores do not establish trading returns.",
+  "models": {
+    "Kronos-mini": {
+      "directional_accuracy": 0.4887640449438202,
+      "forecast_count": 1780,
+      "log_return_mae": 0.07647405552044709,
+      "log_return_rmse": 0.11159813282105487,
+      "mean_cross_sectional_rank_ic": -0.04208375893769152,
+      "rank_ic_date_count": 178
+    },
+    "historical-drift": {
+      "directional_accuracy": 0.49887640449438203,
+      "forecast_count": 1780,
+      "log_return_mae": 0.06479316044766116,
+      "log_return_rmse": 0.09532085793993092,
+      "mean_cross_sectional_rank_ic": 0.039019407558733406,
+      "rank_ic_date_count": 178
+    },
+    "last-value": {
+      "directional_accuracy": 0.49157303370786515,
+      "forecast_count": 1780,
+      "log_return_mae": 0.06190015362017544,
+      "log_return_rmse": 0.09232823556893285,
+      "mean_cross_sectional_rank_ic": null,
+      "rank_ic_date_count": 0
+    }
+  },
+  "origin_date_range": [
+    "2024-06-28",
+    "2026-11-30"
+  ],
+  "paired_comparisons": {
+    "Kronos-mini": {
+      "against": "last-value",
+      "mae_delta_ci": {
+        "block_length": 4,
+        "date_count": 178,
+        "lower": 0.011194772677419978,
+        "mean_delta": 0.014573901900271646,
+        "resamples": 10000,
+        "upper": 0.018223398698962893
+      },
+      "paired_forecasts": 1780
+    },
+    "historical-drift": {
+      "against": "last-value",
+      "mae_delta_ci": {
+        "block_length": 4,
+        "date_count": 178,
+        "lower": 0.0011310964751715393,
+        "mean_delta": 0.002893006827485715,
+        "resamples": 10000,
+        "upper": 0.004683596027349625
+      },
+      "paired_forecasts": 1780
+    }
+  },
+  "schema_version": 1,
+  "slice_metrics": {
+    "Kronos-mini": {
+      "by_asset": {
+        "ADAUSDT": {
+          "directional_accuracy": 0.47191011235955055,
+          "forecast_count": 178,
+          "log_return_mae": 0.09790932467891285,
+          "log_return_rmse": 0.13307361194265172,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "BCHUSDT": {
+          "directional_accuracy": 0.5168539325842697,
+          "forecast_count": 178,
+          "log_return_mae": 0.07606187821682082,
+          "log_return_rmse": 0.10106554909649514,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "BNBUSDT": {
+          "directional_accuracy": 0.4943820224719101,
+          "forecast_count": 178,
+          "log_return_mae": 0.047083852750796344,
+          "log_return_rmse": 0.06523787023866925,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "BTCUSDT": {
+          "directional_accuracy": 0.43820224719101125,
+          "forecast_count": 178,
+          "log_return_mae": 0.05135310376762789,
+          "log_return_rmse": 0.0694019598689616,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "DOGEUSDT": {
+          "directional_accuracy": 0.5168539325842697,
+          "forecast_count": 178,
+          "log_return_mae": 0.08997581941044115,
+          "log_return_rmse": 0.12393254258501632,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "ETHUSDT": {
+          "directional_accuracy": 0.48314606741573035,
+          "forecast_count": 178,
+          "log_return_mae": 0.07237604341608239,
+          "log_return_rmse": 0.09586763698136007,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "SOLUSDT": {
+          "directional_accuracy": 0.4550561797752809,
+          "forecast_count": 178,
+          "log_return_mae": 0.08151391127741917,
+          "log_return_rmse": 0.10507873742164082,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "TRXUSDT": {
+          "directional_accuracy": 0.5168539325842697,
+          "forecast_count": 178,
+          "log_return_mae": 0.037119813567742375,
+          "log_return_rmse": 0.06125369780327711,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "XRPUSDT": {
+          "directional_accuracy": 0.5056179775280899,
+          "forecast_count": 178,
+          "log_return_mae": 0.07629118573198196,
+          "log_return_rmse": 0.11008323658409834,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "ZECUSDT": {
+          "directional_accuracy": 0.4887640449438202,
+          "forecast_count": 178,
+          "log_return_mae": 0.13505562238664598,
+          "log_return_rmse": 0.1899585082942575,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        }
+      },
+      "by_cross_sectional_dispersion": {
+        "high": {
+          "directional_accuracy": 0.4830508474576271,
+          "forecast_count": 590,
+          "log_return_mae": 0.11025735510213658,
+          "log_return_rmse": 0.1574098947475639,
+          "mean_cross_sectional_rank_ic": -0.04036979969183359,
+          "rank_ic_date_count": 59
+        },
+        "low": {
+          "directional_accuracy": 0.515,
+          "forecast_count": 600,
+          "log_return_mae": 0.052756799224614716,
+          "log_return_rmse": 0.07070890200714716,
+          "mean_cross_sectional_rank_ic": -0.03838383838383838,
+          "rank_ic_date_count": 60
+        },
+        "middle": {
+          "directional_accuracy": 0.46779661016949153,
+          "forecast_count": 590,
+          "log_return_mae": 0.06680999962943458,
+          "log_return_rmse": 0.08781316318286649,
+          "mean_cross_sectional_rank_ic": -0.0475603492552645,
+          "rank_ic_date_count": 59
+        }
+      },
+      "by_horizon": {
+        "5": {
+          "directional_accuracy": 0.4887640449438202,
+          "forecast_count": 1780,
+          "log_return_mae": 0.07647405552044709,
+          "log_return_rmse": 0.11159813282105487,
+          "mean_cross_sectional_rank_ic": -0.04208375893769152,
+          "rank_ic_date_count": 178
+        }
+      },
+      "by_target_year": {
+        "2024": {
+          "directional_accuracy": 0.45135135135135135,
+          "forecast_count": 370,
+          "log_return_mae": 0.09030784118279525,
+          "log_return_rmse": 0.12881581825620728,
+          "mean_cross_sectional_rank_ic": -0.08828828828828829,
+          "rank_ic_date_count": 37
+        },
+        "2025": {
+          "directional_accuracy": 0.5054794520547945,
+          "forecast_count": 730,
+          "log_return_mae": 0.07536122528073443,
+          "log_return_rmse": 0.11156574074958259,
+          "mean_cross_sectional_rank_ic": -0.008883354088833543,
+          "rank_ic_date_count": 73
+        },
+        "2026": {
+          "directional_accuracy": 0.49117647058823527,
+          "forecast_count": 680,
+          "log_return_mae": 0.07014150460856683,
+          "log_return_rmse": 0.10104255677167803,
+          "mean_cross_sectional_rank_ic": -0.052584670231729046,
+          "rank_ic_date_count": 68
+        }
+      }
+    },
+    "historical-drift": {
+      "by_asset": {
+        "ADAUSDT": {
+          "directional_accuracy": 0.5393258426966292,
+          "forecast_count": 178,
+          "log_return_mae": 0.08065758176376571,
+          "log_return_rmse": 0.11336324752156816,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "BCHUSDT": {
+          "directional_accuracy": 0.5168539325842697,
+          "forecast_count": 178,
+          "log_return_mae": 0.06393023952054337,
+          "log_return_rmse": 0.08829168905499185,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "BNBUSDT": {
+          "directional_accuracy": 0.4943820224719101,
+          "forecast_count": 178,
+          "log_return_mae": 0.0438656005921437,
+          "log_return_rmse": 0.05956713272269115,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "BTCUSDT": {
+          "directional_accuracy": 0.46629213483146065,
+          "forecast_count": 178,
+          "log_return_mae": 0.04207132232722685,
+          "log_return_rmse": 0.058316031669531504,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "DOGEUSDT": {
+          "directional_accuracy": 0.47191011235955055,
+          "forecast_count": 178,
+          "log_return_mae": 0.07642619433003003,
+          "log_return_rmse": 0.10549667696640506,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "ETHUSDT": {
+          "directional_accuracy": 0.46629213483146065,
+          "forecast_count": 178,
+          "log_return_mae": 0.061923753797627136,
+          "log_return_rmse": 0.08303696435964196,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "SOLUSDT": {
+          "directional_accuracy": 0.47752808988764045,
+          "forecast_count": 178,
+          "log_return_mae": 0.0635861548365062,
+          "log_return_rmse": 0.08641818014706588,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "TRXUSDT": {
+          "directional_accuracy": 0.5786516853932584,
+          "forecast_count": 178,
+          "log_return_mae": 0.034036821625806374,
+          "log_return_rmse": 0.057006292719280705,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "XRPUSDT": {
+          "directional_accuracy": 0.5056179775280899,
+          "forecast_count": 178,
+          "log_return_mae": 0.06593824593066101,
+          "log_return_rmse": 0.09455371616758183,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "ZECUSDT": {
+          "directional_accuracy": 0.47191011235955055,
+          "forecast_count": 178,
+          "log_return_mae": 0.11549568975230118,
+          "log_return_rmse": 0.1599440454568271,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        }
+      },
+      "by_cross_sectional_dispersion": {
+        "high": {
+          "directional_accuracy": 0.5101694915254237,
+          "forecast_count": 590,
+          "log_return_mae": 0.10014352687826693,
+          "log_return_rmse": 0.13975064687223526,
+          "mean_cross_sectional_rank_ic": 0.017976373908577297,
+          "rank_ic_date_count": 59
+        },
+        "low": {
+          "directional_accuracy": 0.49,
+          "forecast_count": 600,
+          "log_return_mae": 0.04016486917922071,
+          "log_return_rmse": 0.05193070121542138,
+          "mean_cross_sectional_rank_ic": 0.035151515151515156,
+          "rank_ic_date_count": 60
+        },
+        "middle": {
+          "directional_accuracy": 0.4966101694915254,
+          "forecast_count": 590,
+          "log_return_mae": 0.05448851395106263,
+          "log_return_rmse": 0.07168995415774015,
+          "mean_cross_sectional_rank_ic": 0.06399589111453517,
+          "rank_ic_date_count": 59
+        }
+      },
+      "by_horizon": {
+        "5": {
+          "directional_accuracy": 0.49887640449438203,
+          "forecast_count": 1780,
+          "log_return_mae": 0.06479316044766116,
+          "log_return_rmse": 0.09532085793993092,
+          "mean_cross_sectional_rank_ic": 0.039019407558733406,
+          "rank_ic_date_count": 178
+        }
+      },
+      "by_target_year": {
+        "2024": {
+          "directional_accuracy": 0.5432432432432432,
+          "forecast_count": 370,
+          "log_return_mae": 0.0727191395858993,
+          "log_return_rmse": 0.10544584084760113,
+          "mean_cross_sectional_rank_ic": 0.00343980343980345,
+          "rank_ic_date_count": 37
+        },
+        "2025": {
+          "directional_accuracy": 0.5013698630136987,
+          "forecast_count": 730,
+          "log_return_mae": 0.06600884823424469,
+          "log_return_rmse": 0.0972060972783487,
+          "mean_cross_sectional_rank_ic": 0.07795765877957658,
+          "rank_ic_date_count": 73
+        },
+        "2026": {
+          "directional_accuracy": 0.47205882352941175,
+          "forecast_count": 680,
+          "log_return_mae": 0.059175418733905145,
+          "log_return_rmse": 0.08712266134589806,
+          "mean_cross_sectional_rank_ic": 0.016577540106951876,
+          "rank_ic_date_count": 68
+        }
+      }
+    },
+    "last-value": {
+      "by_asset": {
+        "ADAUSDT": {
+          "directional_accuracy": 0.4157303370786517,
+          "forecast_count": 178,
+          "log_return_mae": 0.07858962210649022,
+          "log_return_rmse": 0.10994616256977519,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "BCHUSDT": {
+          "directional_accuracy": 0.47752808988764045,
+          "forecast_count": 178,
+          "log_return_mae": 0.06169864645889199,
+          "log_return_rmse": 0.08548076179493584,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "BNBUSDT": {
+          "directional_accuracy": 0.4943820224719101,
+          "forecast_count": 178,
+          "log_return_mae": 0.04220129810464551,
+          "log_return_rmse": 0.058366407303329156,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "BTCUSDT": {
+          "directional_accuracy": 0.5056179775280899,
+          "forecast_count": 178,
+          "log_return_mae": 0.03985945972909229,
+          "log_return_rmse": 0.05704014313195862,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "DOGEUSDT": {
+          "directional_accuracy": 0.4438202247191011,
+          "forecast_count": 178,
+          "log_return_mae": 0.07217996895610411,
+          "log_return_rmse": 0.10197478791903265,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "ETHUSDT": {
+          "directional_accuracy": 0.47752808988764045,
+          "forecast_count": 178,
+          "log_return_mae": 0.05786288046862633,
+          "log_return_rmse": 0.08062952604059691,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "SOLUSDT": {
+          "directional_accuracy": 0.48314606741573035,
+          "forecast_count": 178,
+          "log_return_mae": 0.06112775671867763,
+          "log_return_rmse": 0.08376029893852331,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "TRXUSDT": {
+          "directional_accuracy": 0.5898876404494382,
+          "forecast_count": 178,
+          "log_return_mae": 0.03373415743648366,
+          "log_return_rmse": 0.0556537803879121,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "XRPUSDT": {
+          "directional_accuracy": 0.46629213483146065,
+          "forecast_count": 178,
+          "log_return_mae": 0.06185625492043923,
+          "log_return_rmse": 0.09176583654317007,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "ZECUSDT": {
+          "directional_accuracy": 0.5617977528089888,
+          "forecast_count": 178,
+          "log_return_mae": 0.10989149130230344,
+          "log_return_rmse": 0.15412857799571633,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        }
+      },
+      "by_cross_sectional_dispersion": {
+        "high": {
+          "directional_accuracy": 0.5610169491525424,
+          "forecast_count": 590,
+          "log_return_mae": 0.09810312937170951,
+          "log_return_rmse": 0.1375016419148193,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "low": {
+          "directional_accuracy": 0.405,
+          "forecast_count": 600,
+          "log_return_mae": 0.03653559436920404,
+          "log_return_rmse": 0.046751021410126735,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "middle": {
+          "directional_accuracy": 0.5101694915254237,
+          "forecast_count": 590,
+          "log_return_mae": 0.051491644903527554,
+          "log_return_rmse": 0.06773911550843884,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        }
+      },
+      "by_horizon": {
+        "5": {
+          "directional_accuracy": 0.49157303370786515,
+          "forecast_count": 1780,
+          "log_return_mae": 0.06190015362017544,
+          "log_return_rmse": 0.09232823556893285,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        }
+      },
+      "by_target_year": {
+        "2024": {
+          "directional_accuracy": 0.5567567567567567,
+          "forecast_count": 370,
+          "log_return_mae": 0.07107475803185453,
+          "log_return_rmse": 0.10328988226628925,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "2025": {
+          "directional_accuracy": 0.5164383561643836,
+          "forecast_count": 730,
+          "log_return_mae": 0.06320504779682025,
+          "log_return_rmse": 0.09422912479623197,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        },
+        "2026": {
+          "directional_accuracy": 0.4294117647058823,
+          "forecast_count": 680,
+          "log_return_mae": 0.055507247177128426,
+          "log_return_rmse": 0.0835287565791508,
+          "mean_cross_sectional_rank_ic": null,
+          "rank_ic_date_count": 0
+        }
+      }
+    }
+  },
+  "target_date_range": [
+    "2024-07-03",
+    "2026-12-05"
+  ],
+  "tool_version": "0.1.0"
+}

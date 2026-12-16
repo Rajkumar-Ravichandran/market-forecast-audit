@@ -6,22 +6,13 @@ A local, reproducible audit harness for financial time-series forecasts. It chec
 
 Financial forecast papers can report strong aggregate results while hiding model failures across assets, regimes, forecast horizons, or later periods. This project makes those checks repeatable. It uses transparent baselines and a strict CSV contract. An optional Kronos adapter supports local evaluation. Core tests do not download a model or market data.
 
-## Project plan
-
-1. Validate OHLCV input and prevent duplicate, invalid, or unordered observations.
-2. Create chronological rolling-origin forecasts with explicit target timestamps.
-3. Compare models with last-value and historical-drift baselines using return-space errors and cross-sectional RankIC.
-4. Measure uncertainty with date-block bootstrap intervals, not independent row resampling.
-5. Use an optional Kronos adapter and keep pretrained weights and data outside Git.
-6. Publish an evidence report from a named, reproducible data source and time window. Do not claim trading value from forecast metrics alone.
-
 ## Status
 
-The local CSV validator, last-value and historical-drift baselines, log-return scores, cross-sectional RankIC, paired date-block bootstrap, and deterministic synthetic CLI run are implemented. The optional Kronos adapter is available. One post-training evaluation is complete. See its report and limits below.
+The local CSV validator, last-value and historical-drift baselines, log-return scores, cross-sectional RankIC, paired date-block bootstrap, retrospective result slices, and deterministic synthetic CLI run are implemented. The optional Kronos adapter is available. One post-training evaluation is complete. See its report and limits below.
 
 ## Requirements
 
-- Python 3.12 or newer
+- Python 3.15 or newer
 - NumPy 2.x
 - No API key
 - Model weights are not required for unit tests
@@ -29,7 +20,7 @@ The local CSV validator, last-value and historical-drift baselines, log-return s
 Install the package in a virtual environment:
 
 ```bash
-python3.12 -m venv .venv
+python3.15 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
 python -m unittest discover -s tests -v
@@ -48,6 +39,8 @@ timestamp,asset,open,high,low,close,volume
 
 Timestamps must be ISO-8601 and unique for each asset. Rows must be sorted by asset and timestamp. Prices must be finite and positive. The high and low columns must contain the open and close. Volume must be finite and non-negative. Keep licensing and source details with any external dataset. Do not add private brokerage data or credentials.
 
+Forecast errors are log-return errors. Direction accuracy counts each forecast as a hit when predicted and realized returns have the same sign. RankIC is Spearman correlation across assets for each target date and requires at least three assets with non-constant ranks. The paired bootstrap first averages asset-level error differences within each date, then resamples circular blocks of dates. This keeps assets from one date in the same cluster. The reported interval measures sampling variation across this date panel. It does not include model or dataset selection uncertainty.
+
 ## Run a local audit
 
 Validate the input and create two transparent baselines:
@@ -59,6 +52,12 @@ market-audit evaluate artifacts/baselines.csv --report artifacts/report.json --r
 ```
 
 Forecast files use columns `asset,origin_timestamp,target_timestamp,horizon,origin_close,actual_close,model,predicted_close`. A model adapter can write the same format. The evaluator pairs model rows by asset, origin, and horizon. It rejects mismatched actual prices. It reports log-return MAE and RMSE, directional accuracy, cross-sectional RankIC, and a paired date-block bootstrap interval for MAE difference against `last-value`.
+
+Render a saved report as a standalone SVG with no charting dependency:
+
+```bash
+market-audit chart artifacts/report.json artifacts/report.svg
+```
 
 ## Optional Kronos integration
 
@@ -84,9 +83,9 @@ A backtest cannot prove future returns. This tool does not model taxes, market i
 
 ## Reproduce the post-training test
 
-The repository includes one real local evaluation. The dataset is a pinned snapshot of Binance public daily candles. It covers BTC, ETH, SOL, BNB, XRP, TRX, DOGE, ZEC, ADA, and BCH. The [source repository](https://github.com/Speirsy11/crypto-dataset) declares the data CC0 in its [data license](https://github.com/Speirsy11/crypto-dataset/blob/main/DATA_LICENSE) and records Binance public market-data endpoints as its source. The audit downloads the data to a cache outside Git and checks each Git LFS SHA-256 before it reads a file. The project does not commit the candle data.
+The repository includes one local evaluation. The dataset is a pinned snapshot of Binance public daily candles. It covers BTC, ETH, SOL, BNB, XRP, TRX, DOGE, ZEC, ADA, and BCH. The [source repository](https://github.com/Speirsy11/crypto-dataset) declares the data CC0 in the [license file at the pinned commit](https://github.com/Speirsy11/crypto-dataset/blob/841a927536188d93d0e7d982654d7672d6c850a1/DATA_LICENSE) and records Binance public market-data endpoints as its source. The audit downloads data to a cache outside Git and checks each Git LFS SHA-256 before it reads a file. The project does not commit candle data.
 
-The [Kronos paper](https://arxiv.org/abs/2508.02739) states that pretraining data ends in June 2024. This audit tests forecast targets from July 2024 through December 8, 2026. It tests later dates for these 10 crypto assets. It does not test different asset classes or prove future performance. The upstream [Kronos implementation](https://github.com/shiyu-coder/Kronos) is separate from this audit harness. This project does not copy its code or model weights.
+The [Kronos authors state](https://github.com/shiyu-coder/Kronos/issues/117) that the training split ends in February 2024, validation covers March through May 2024, and the out-of-sample period starts in June 2024. This audit tests forecast targets from July 2024 through December 8, 2026. The cutoff is source-reported and is not independently verifiable from the model weights. The study covers 10 crypto assets. It does not test different asset classes or prove future performance. The upstream [Kronos implementation](https://github.com/shiyu-coder/Kronos) is separate from this audit harness. This project does not copy its code or model weights.
 
 Install both optional dependency groups, then run:
 
@@ -99,4 +98,6 @@ The generated report gives negative evidence for this setup. Kronos-mini had hig
 
 The script fetches the pinned dataset and the pinned upstream Kronos source. Hugging Face model and tokenizer revisions are resolved and recorded in the Kronos forecast sidecar. The command uses CPU inference and a fixed seed. It writes all downloaded data and generated CSV files to paths under `/tmp`. No API key is used.
 
-The result report is [reports/kronos-mini-posttraining-crypto.md](reports/kronos-mini-posttraining-crypto.md). It records the exact data hash, model and tokenizer revisions, source commit, sampling settings, and comparison limits. The report does not claim trading value. The bootstrap interval measures return-forecast MAE difference by date blocks, with all assets for a target date grouped together. The tested Kronos-mini checkpoint performed worse than both simple baselines on this evaluation window. This result applies only to this dataset, checkpoint, forecast setup, and period.
+The [human-readable report](reports/kronos-mini-posttraining-crypto.md) and [machine-readable report](reports/kronos-mini-posttraining-crypto.json) record the data and forecast hashes, runtime versions, model and tokenizer revisions, source commit, sampling settings, and comparison limits. The [SVG summary](reports/kronos-mini-posttraining-crypto.svg) shows aggregate errors and paired uncertainty intervals. The reports include scores by asset, horizon, target year, and realized cross-sectional dispersion band. The dispersion bands use test-period outcomes for retrospective analysis. They are not information available at forecast time. The bootstrap interval resamples consecutive target-date blocks, with all assets for each date grouped together. The tested Kronos-mini checkpoint performed worse than both simple baselines on this evaluation window. This result applies only to this dataset, checkpoint, forecast setup, and period.
+
+![Forecast accuracy and paired error intervals](reports/kronos-mini-posttraining-crypto.svg)

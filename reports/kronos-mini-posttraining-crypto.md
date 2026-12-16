@@ -2,15 +2,23 @@
 
 ## Result
 
-On this 10-asset, daily crypto panel, Kronos-mini had higher five-day log-return error than both simple baselines. This is a negative result for this setup. It does not establish that the model is generally ineffective, and it does not measure a trading strategy.
+On this 10-asset daily crypto panel, Kronos-mini had higher five-day log-return error than both simple baselines. This is a negative result for this setup. It does not establish that the model is generally ineffective, and it does not measure a trading strategy.
 
 | Model | Forecasts | Log-return MAE | Log-return RMSE | Direction accuracy | Mean daily RankIC |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Last value | 1,780 | 0.06190 | 0.09233 | 49.16% | Not defined for constant cross-sectional forecasts |
 | Historical drift | 1,780 | 0.06479 | 0.09532 | 49.89% | 0.0390 |
-| Kronos-mini | 1,780 | 0.07718 | 0.11279 | 47.87% | -0.0257 |
+| Kronos-mini | 1,780 | 0.07647 | 0.11160 | 48.88% | -0.0421 |
 
-Kronos-mini minus last-value MAE was `+0.01528`, with a paired four-date block bootstrap 95% interval of `[+0.01219, +0.01869]`. Positive values mean higher error. Historical drift minus last-value MAE was `+0.00289`, with a 95% interval of `[+0.00113, +0.00468]`.
+Kronos-mini minus last-value MAE was `+0.01457`, with a paired four-date block bootstrap 95% interval of `[+0.01119, +0.01822]`. Historical drift minus last-value MAE was `+0.00289`, with a 95% interval of `[+0.00113, +0.00468]`. Positive values mean higher error. The interval is conditional on this sampled date panel. It does not account for model, asset-universe, or dataset selection.
+
+![Forecast accuracy and paired error intervals](kronos-mini-posttraining-crypto.svg)
+
+## Result slices
+
+Kronos-mini MAE by target year was 0.09031 in 2024, 0.07536 in 2025, and 0.07014 in 2026. Its error was highest in the high-dispersion periods, with MAE 0.11026, compared with 0.05276 in low-dispersion periods. Dispersion is computed from realized returns across assets for each target date. This is a retrospective slice and cannot be used as a forecast-time feature.
+
+Selected per-asset Kronos-mini MAE values were 0.10989 for ZECUSDT, 0.09003 for DOGEUSDT, 0.03373 for TRXUSDT, and 0.03911 for BCHUSDT. These differences show why an aggregate score can hide variation across assets. All per-asset, year, horizon, and dispersion metrics are available in the [machine-readable report](kronos-mini-posttraining-crypto.json).
 
 ## Evaluation design
 
@@ -19,15 +27,17 @@ Kronos-mini minus last-value MAE was `+0.01528`, with a paired four-date block b
 - Forecast horizon: five daily steps, sampled every five days.
 - Context: 90 daily bars.
 - Model: `NeoQuasar/Kronos-mini`, one sample, temperature `0.6`, top-p `0.9`, CPU, seed `113`.
-- Uncertainty: 10,000 paired circular bootstrap resamples of four consecutive target dates. All assets on one date stay in the same cluster. The interval is conditional on this sampled date panel and does not account for model, asset-universe, or dataset selection.
-- Data snapshot: `Speirsy11/crypto-dataset` commit `841a927536188d93d0e7d982654d7672d6c850a1`. The source repository states CC0-1.0. The download script verifies the Git LFS pointer hash and byte count before it reads each partition.
-- Paper: [Kronos, arXiv:2508.02739](https://arxiv.org/abs/2508.02739). The paper reports pretraining data through June 2024. This audit uses later target dates.
+- Scores: log-return MAE and RMSE, direction accuracy, and daily cross-sectional RankIC. A date has RankIC only when at least three assets have non-constant ranks.
+- Uncertainty: 10,000 paired circular bootstrap resamples of four consecutive target dates. The implementation first averages error differences across assets within each date, then resamples dates. All assets for one date stay in the same cluster.
+- Data snapshot: [`Speirsy11/crypto-dataset` commit `841a927536188d93d0e7d982654d7672d6c850a1](https://github.com/Speirsy11/crypto-dataset/tree/841a927536188d93d0e7d982654d7672d6c850a1). Its [license file at that commit](https://github.com/Speirsy11/crypto-dataset/blob/841a927536188d93d0e7d982654d7672d6c850a1/DATA_LICENSE) states CC0-1.0. The download script verifies the Git LFS pointer hash and byte count before it reads each partition.
+- Model license: the [Kronos repository](https://github.com/shiyu-coder/Kronos) and [Kronos-mini model card](https://huggingface.co/NeoQuasar/Kronos-mini) state MIT. The audit does not include model source code or model weights.
+- Paper: [Kronos, arXiv:2508.02739](https://arxiv.org/abs/2508.02739). The [upstream author states](https://github.com/shiyu-coder/Kronos/issues/117) that the training split ends in February 2024, validation covers March through May 2024, and out-of-sample evaluation begins in June. Our target dates begin in July 2024. This cutoff is source-reported and cannot be independently verified from the model weights or unpublished training data.
 
 ## Reproduction and provenance
 
-Run `scripts/run_posttraining_audit.sh` after installing the `market-data` and `kronos` extras. It downloads the data to a local cache and model files to the Hugging Face cache. It writes generated files under `/tmp` by default. No API key is required. The command records the model and tokenizer revisions, the upstream code commit, input and forecast checksums, and run settings in sidecar JSON.
+Run `scripts/run_posttraining_audit.sh` after installing the `market-data` and `kronos` extras. It downloads data to a local cache and model files to the Hugging Face cache. It writes generated files under `/tmp` by default. No API key is required. The command records the model and tokenizer revisions, upstream code commit, input and forecast checksums, run settings, and runtime versions in sidecar JSON.
 
-The result was produced with Python 3.12.4, NumPy 2.0.0, pandas 2.2.2, and PyTorch 2.3.1. The model and tokenizer revisions were `f4e68697d9d5aed55cef5c96aabc3376bcad9f81` and `26966d0035065a0cae0ebad7af8ece35bc1fb51c`. The upstream implementation was at commit `67b630e67f6a18c9e9be918d9b4337c960db1e9a`.
+The result was produced with Python 3.15.3, NumPy 2.5.5, pandas 3.1.2, PyArrow 26.0.1, PyTorch 2.15.0, Hugging Face Hub 1.33.0, and certifi 2026.11.20. The model and tokenizer revisions were `f4e68697d9d5aed55cef5c96aabc3376bcad9f81` and `26966d0035065a0cae0ebad7af8ece35bc1fb51c`. The upstream implementation was at commit `67b630e67f6a18c9e9be918d9b4337c960db1e9a`.
 
 Checksums for the inputs and forecasts used to produce the report:
 
@@ -35,7 +45,7 @@ Checksums for the inputs and forecasts used to produce the report:
 | --- | --- |
 | Daily candle CSV | `0925271073c6d03957781c79c8bbe9704b9d6edb0070f76baa2a815611c19ee9` |
 | Baseline forecasts | `98ca82e0bd93bda416c2170f40bc5d3df73ca2cdf87d1955b8e945fffeb4ace6` |
-| Kronos-mini forecasts | `3416431621d5612eec78eb8564ace988fb36c6f1902e4001e53f104d95d1c2e5` |
+| Kronos-mini forecasts | `8eab78cd9c6f780552874a4bb73950234e8c2b62bea23c362f1b1a29ab178f9b` |
 
 ## Limits
 
