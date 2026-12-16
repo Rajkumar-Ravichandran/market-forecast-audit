@@ -8,6 +8,12 @@ from scripts import prepare_binance_data as fetcher
 
 
 class LfsDatasetFetcherTests(unittest.TestCase):
+    def test_ssl_context_verifies_public_certificates_and_hostnames(self):
+        context = fetcher._ssl_context()
+
+        self.assertEqual(context.verify_mode, fetcher.ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
+
     def test_parses_valid_lfs_pointer(self):
         payload = b"example parquet bytes"
         pointer = (
@@ -43,16 +49,16 @@ class LfsDatasetFetcherTests(unittest.TestCase):
             f"oid sha256:{digest}\nsize {len(data)}\n"
         ).encode()
         relative = "data/one.parquet"
-        with tempfile.TemporaryDirectory() as directory:
-            with (
-                patch.object(fetcher, "_fetch", return_value=pointer),
-                patch.object(fetcher.urllib.request, "urlopen") as urlopen,
-            ):
-                urlopen.return_value.__enter__.return_value.read.side_effect = [data, b""]
-                path = fetcher._verified_download(relative, Path(directory))
-                self.assertEqual(path.read_bytes(), data)
-                self.assertEqual(fetcher._verified_download(relative, Path(directory)), path)
-                urlopen.assert_called_once()
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(fetcher, "_fetch", return_value=pointer),
+            patch.object(fetcher.urllib.request, "urlopen") as urlopen,
+        ):
+            urlopen.return_value.__enter__.return_value.read.side_effect = [data, b""]
+            path = fetcher._verified_download(relative, Path(directory))
+            self.assertEqual(path.read_bytes(), data)
+            self.assertEqual(fetcher._verified_download(relative, Path(directory)), path)
+            urlopen.assert_called_once()
 
     def test_rejects_corrupt_download(self):
         data = b"expected"
@@ -60,22 +66,22 @@ class LfsDatasetFetcherTests(unittest.TestCase):
             "version https://git-lfs.github.com/spec/v1\n"
             f"oid sha256:{hashlib.sha256(data).hexdigest()}\nsize {len(data)}\n"
         ).encode()
-        with tempfile.TemporaryDirectory() as directory:
-            with (
-                patch.object(fetcher, "_fetch", return_value=pointer),
-                patch.object(fetcher.urllib.request, "urlopen") as urlopen,
-            ):
-                urlopen.return_value.__enter__.return_value.read.side_effect = [
-                    b"corrupt",
-                    b"",
-                    b"corrupt",
-                    b"",
-                    b"corrupt",
-                    b"",
-                ]
-                with self.assertRaisesRegex(RuntimeError, "checksum or size mismatch"):
-                    fetcher._verified_download("data/bad.parquet", Path(directory))
-                self.assertFalse((Path(directory) / "data/bad.parquet").exists())
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(fetcher, "_fetch", return_value=pointer),
+            patch.object(fetcher.urllib.request, "urlopen") as urlopen,
+        ):
+            urlopen.return_value.__enter__.return_value.read.side_effect = [
+                b"corrupt",
+                b"",
+                b"corrupt",
+                b"",
+                b"corrupt",
+                b"",
+            ]
+            with self.assertRaisesRegex(RuntimeError, "checksum or size mismatch"):
+                fetcher._verified_download("data/bad.parquet", Path(directory))
+            self.assertFalse((Path(directory) / "data/bad.parquet").exists())
 
 
 if __name__ == "__main__":

@@ -5,10 +5,11 @@ from __future__ import annotations
 import math
 import sys
 from collections import defaultdict
-from datetime import date
+from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from .data import PriceBar
 from .forecast import Forecast, _require_chronological_series

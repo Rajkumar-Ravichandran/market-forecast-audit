@@ -3,17 +3,28 @@ set -eu
 
 PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 DATA_FILE=${DATA_FILE:-/tmp/market-forecast-audit-binance-2024-2026.csv}
-KRONOS_DIR=${KRONOS_DIR:-/tmp/Kronos}
 OUTPUT_DIR=${OUTPUT_DIR:-/tmp/market-forecast-audit-run}
+KRONOS_DIR=${KRONOS_DIR:-$OUTPUT_DIR/upstream-Kronos}
 KRONOS_COMMIT=67b630e67f6a18c9e9be918d9b4337c960db1e9a
 
 cd "$PROJECT_ROOT"
 python scripts/prepare_binance_data.py --output "$DATA_FILE"
 
-if [ ! -d "$KRONOS_DIR/.git" ]; then
-    git clone https://github.com/shiyu-coder/Kronos.git "$KRONOS_DIR"
+if [ -d "$KRONOS_DIR/.git" ]; then
+    CURRENT_COMMIT=$(git -C "$KRONOS_DIR" rev-parse HEAD)
+    if [ "$CURRENT_COMMIT" != "$KRONOS_COMMIT" ]; then
+        echo "Kronos checkout has commit $CURRENT_COMMIT, expected $KRONOS_COMMIT." >&2
+        echo "Set KRONOS_DIR to a new, dedicated path. The existing checkout was not changed." >&2
+        exit 2
+    fi
+elif [ -e "$KRONOS_DIR" ]; then
+    echo "KRONOS_DIR exists and is not a Git checkout: $KRONOS_DIR" >&2
+    exit 2
+else
+    mkdir -p "$(dirname -- "$KRONOS_DIR")"
+    git clone --no-checkout git@github.com:shiyu-coder/Kronos.git "$KRONOS_DIR"
+    git -C "$KRONOS_DIR" checkout --detach "$KRONOS_COMMIT"
 fi
-git -C "$KRONOS_DIR" checkout --detach "$KRONOS_COMMIT"
 
 mkdir -p "$OUTPUT_DIR"
 market-audit kronos "$DATA_FILE" "$OUTPUT_DIR/kronos.csv" \

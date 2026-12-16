@@ -1,7 +1,7 @@
 import csv
 import tempfile
 import unittest
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from market_forecast_audit.data import PriceBar
@@ -10,7 +10,7 @@ from market_forecast_audit.forecast import baseline_forecasts, read_forecasts, w
 
 class BaselineForecastTests(unittest.TestCase):
     def bars(self, count=40):
-        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, tzinfo=UTC)
         return [
             PriceBar(start + timedelta(days=index), "AAA", 100 + index, 101 + index,
                      99 + index, 100 + index, 1000)

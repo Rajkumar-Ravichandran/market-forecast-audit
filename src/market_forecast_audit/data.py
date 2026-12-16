@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import math
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 REQUIRED_COLUMNS = ("timestamp", "asset", "open", "high", "low", "close", "volume")
@@ -38,13 +38,13 @@ def load_bars(path: str | Path) -> list[PriceBar]:
         timezone_mode: bool | None = None
         for row_number, row in enumerate(reader, start=2):
             try:
-                timestamp = datetime.fromisoformat(row["timestamp"].strip().replace("Z", "+00:00"))
+                timestamp = datetime.fromisoformat(row["timestamp"].strip())
                 timezone_aware = timestamp.utcoffset() is not None
                 if timezone_mode is not None and timezone_aware != timezone_mode:
                     raise ValueError("timestamps must use one consistent timezone format")
                 timezone_mode = timezone_aware
                 if timezone_aware:
-                    timestamp = timestamp.astimezone(timezone.utc)
+                    timestamp = timestamp.astimezone(UTC)
                 asset = row["asset"].strip()
                 values = {
                     name: float(row[name])

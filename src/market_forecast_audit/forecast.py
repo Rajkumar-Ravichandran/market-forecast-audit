@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import csv
 import math
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
+from itertools import pairwise
 from pathlib import Path
-from typing import Iterable
 
 from .data import PriceBar
 
@@ -71,7 +72,7 @@ def baseline_forecasts(
             history = series[origin_index - lookback + 1 : origin_index + 1]
             average_log_return = sum(
                 math.log(current.close / prior.close)
-                for prior, current in zip(history, history[1:])
+                for prior, current in pairwise(history)
             ) / (len(history) - 1)
             predictions = (
                 ("last-value", origin.close),
@@ -130,14 +131,14 @@ def read_forecasts(path: str | Path) -> list[Forecast]:
                     model=row["model"].strip(),
                     predicted_close=float(row["predicted_close"]),
                 )
-                origin_time = datetime.fromisoformat(origin.replace("Z", "+00:00"))
-                target_time = datetime.fromisoformat(target.replace("Z", "+00:00"))
+                origin_time = datetime.fromisoformat(origin)
+                target_time = datetime.fromisoformat(target)
                 if target_time <= origin_time:
                     raise ValueError("target_timestamp must be after origin_timestamp")
                 if origin_time.utcoffset() is not None:
-                    origin = origin_time.astimezone(timezone.utc).isoformat()
+                    origin = origin_time.astimezone(UTC).isoformat()
                 if target_time.utcoffset() is not None:
-                    target = target_time.astimezone(timezone.utc).isoformat()
+                    target = target_time.astimezone(UTC).isoformat()
                 forecast = Forecast(
                     asset=forecast.asset,
                     origin_timestamp=origin,
@@ -168,8 +169,8 @@ def _validate_forecast_row(forecast: Forecast) -> None:
     ):
         raise ValueError("forecast prices must be finite and positive")
     try:
-        origin = datetime.fromisoformat(forecast.origin_timestamp.replace("Z", "+00:00"))
-        target = datetime.fromisoformat(forecast.target_timestamp.replace("Z", "+00:00"))
+        origin = datetime.fromisoformat(forecast.origin_timestamp)
+        target = datetime.fromisoformat(forecast.target_timestamp)
         if target <= origin:
             raise ValueError("target_timestamp must be after origin_timestamp")
     except TypeError as error:
@@ -178,7 +179,7 @@ def _validate_forecast_row(forecast: Forecast) -> None:
 
 def _require_chronological_series(asset: str, series: list[PriceBar]) -> None:
     try:
-        ordered = all(left.timestamp < right.timestamp for left, right in zip(series, series[1:]))
+        ordered = all(left.timestamp < right.timestamp for left, right in pairwise(series))
     except TypeError as error:
         raise ValueError(f"asset {asset!r} has incompatible timestamp timezone formats") from error
     if not ordered:

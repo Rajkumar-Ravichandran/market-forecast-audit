@@ -7,18 +7,18 @@ name = "market-forecast-audit"
 version = "0.1.0"
 description = "Offline, reproducible evaluation for financial time-series forecasts"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 dependencies = ["numpy>=2.0,<3"]
 
 [project.optional-dependencies]
 dev = ["ruff>=0.9"]
-market-data = ["pandas>=2.2,<3", "pyarrow>=18"]
+market-data = ["certifi>=2024.2.2", "pandas>=3.0.6,<4", "pyarrow>=26,<27"]
 kronos = [
-    "pandas>=2.2,<3",
-    "torch>=2.0",
-    "einops==0.8.1",
-    "huggingface-hub==0.33.1",
-    "safetensors==0.6.2",
+    "pandas>=3.0.6,<4",
+    "torch>=2.15,<3",
+    "einops>=0.8.1,<1",
+    "huggingface-hub>=0.33.1,<2",
+    "safetensors>=0.6.2,<1",
     "tqdm>=4.67,<5",
 ]
 

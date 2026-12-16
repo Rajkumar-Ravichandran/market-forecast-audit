@@ -5,12 +5,16 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import hashlib
+import importlib.metadata
 import json
 import os
+import platform
 import re
+import ssl
 import tempfile
 import urllib.error
 import urllib.request
+from functools import lru_cache
 from pathlib import Path
 
 SOURCE_REPOSITORY = "Speirsy11/crypto-dataset"
@@ -22,6 +26,16 @@ SYMBOLS = (
 YEARS = range(2024, 2027)
 MONTHS = range(1, 13)
 USER_AGENT = "market-forecast-audit/0.1 (public research dataset fetcher)"
+
+
+@lru_cache(maxsize=1)
+def _ssl_context() -> ssl.SSLContext:
+    """Use certifi roots when the Python installation has no CA bundle."""
+    try:
+        import certifi
+    except ImportError as error:
+        raise RuntimeError("install the optional [market-data] dependencies first") from error
+    return ssl.create_default_context(cafile=certifi.where())
 
 
 def parse_lfs_pointer(pointer: bytes) -> tuple[str, int]:
@@ -36,7 +50,7 @@ def parse_lfs_pointer(pointer: bytes) -> tuple[str, int]:
 
 def _fetch(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=60) as response:
+    with urllib.request.urlopen(request, timeout=60, context=_ssl_context()) as response:
         return response.read()
 
 
@@ -55,7 +69,7 @@ def _verified_download(relative_path: str, cache_dir: Path) -> Path:
         temporary_name: str | None = None
         try:
             request = urllib.request.Request(media, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(request, timeout=120) as response:
+            with urllib.request.urlopen(request, timeout=120, context=_ssl_context()) as response:
                 digest = hashlib.sha256()
                 size = 0
                 with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temp:
@@ -138,7 +152,13 @@ def prepare_dataset(output: Path, cache_dir: Path) -> dict[str, object]:
         "symbols": list(SYMBOLS),
         "interval": "1d",
         "partitions": len(relative_files),
-        "row_count": int(len(data)),
+        "row_count": len(data),
+        "runtime_versions": {
+            "python": platform.python_version(),
+            "pandas": pd.__version__,
+            "pyarrow": importlib.metadata.version("pyarrow"),
+            "certifi": importlib.metadata.version("certifi"),
+        },
         "first_timestamp": data["timestamp"].min().isoformat(),
         "last_timestamp": data["timestamp"].max().isoformat(),
         "output_sha256": _hash_file(output),

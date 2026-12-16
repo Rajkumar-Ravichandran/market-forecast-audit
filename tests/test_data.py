@@ -1,7 +1,7 @@
 import csv
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from market_forecast_audit.data import load_bars
@@ -44,7 +44,7 @@ class PriceCsvValidationTests(unittest.TestCase):
         bars = load_bars(path)
 
         self.assertEqual(len(bars), 2)
-        self.assertEqual(bars[0].timestamp, datetime(2025, 1, 1, tzinfo=timezone.utc))
+        self.assertEqual(bars[0].timestamp, datetime(2025, 1, 1, tzinfo=UTC))
         self.assertEqual(bars[0].close, 10.5)
 
     def test_requires_all_columns_and_at_least_one_data_row(self):

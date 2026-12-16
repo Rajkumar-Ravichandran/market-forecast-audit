@@ -1,6 +1,6 @@
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from market_forecast_audit.data import PriceBar
@@ -56,7 +56,7 @@ class FakeBatchPredictor(FakePredictor):
 
 class KronosAdapterTests(unittest.TestCase):
     def bars(self, count=10):
-        start = datetime(2025, 1, 1, tzinfo=timezone.utc)
+        start = datetime(2025, 1, 1, tzinfo=UTC)
         return [
             PriceBar(start + timedelta(days=index), "AAA", 100 + index, 101 + index,
                      99 + index, 100 + index, 1_000)
@@ -117,9 +117,11 @@ class KronosAdapterTests(unittest.TestCase):
             )
 
     def test_loader_rejects_non_kronos_directory(self):
-        with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaisesRegex(ValueError, "does not contain a model folder"):
-                load_kronos_predictor(Path(directory))
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            self.assertRaisesRegex(ValueError, "does not contain a model folder"),
+        ):
+            load_kronos_predictor(Path(directory))
 
 
 if __name__ == "__main__":

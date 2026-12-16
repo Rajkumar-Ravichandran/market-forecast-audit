@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.metadata
 import json
 import math
+import platform
 import subprocess
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +18,7 @@ from . import __version__
 from .data import PriceBar, load_bars
 from .forecast import baseline_forecasts, read_forecasts, write_forecasts
 from .metrics import evaluate_forecasts
+from .visualization import render_audit_svg
 
 
 def main() -> None:
@@ -60,6 +63,10 @@ def main() -> None:
     evaluate.add_argument("--resamples", type=int, default=2_000)
     evaluate.add_argument("--seed", type=int, default=113)
 
+    chart = commands.add_parser("chart", help="render an SVG from a saved audit report")
+    chart.add_argument("report", type=Path)
+    chart.add_argument("output", type=Path)
+
     demo = commands.add_parser("demo", help="run the pipeline on deterministic synthetic data")
     demo.add_argument("--output-dir", type=Path, default=Path("artifacts/demo"))
     demo.add_argument("--seed", type=int, default=113)
@@ -84,6 +91,7 @@ def main() -> None:
             {
                 "schema_version": 1,
                 "tool_version": __version__,
+                "runtime_versions": _runtime_versions(),
                 "model": "built-in baselines",
                 "input_sha256": _sha256(args.prices),
                 "input_manifest": _optional_json(_source_manifest_path(args.prices)),
@@ -133,6 +141,7 @@ def main() -> None:
             {
                 "schema_version": 1,
                 "tool_version": __version__,
+                "runtime_versions": _runtime_versions(),
                 "model_id": args.model_id,
                 "model_revision": runtime.model_revision,
                 "tokenizer_id": args.tokenizer_id,
@@ -197,6 +206,12 @@ def main() -> None:
         print(json.dumps(report, indent=2))
     elif args.command == "demo":
         _run_demo(args.output_dir, args.seed)
+    elif args.command == "chart":
+        report = json.loads(args.report.read_text(encoding="utf-8"))
+        svg = render_audit_svg(report)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(svg, encoding="utf-8")
+        print(f"Wrote chart to {args.output}")
 
 
 def _run_demo(output_dir: Path, seed: int) -> None:
@@ -224,7 +239,7 @@ def _run_demo(output_dir: Path, seed: int) -> None:
 
 def _synthetic_bars(seed: int) -> list[PriceBar]:
     rng = np.random.default_rng(seed)
-    start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    start = datetime(2024, 1, 1, tzinfo=UTC)
     assets = ("ASSET_A", "ASSET_B", "ASSET_C", "ASSET_D")
     drift = (0.0008, -0.0002, 0.0004, 0.0)
     bars: list[PriceBar] = []
@@ -293,6 +308,16 @@ def _git_revision(repository: Path) -> str | None:
     except (OSError, subprocess.CalledProcessError):
         return None
     return result.stdout.strip()
+
+
+def _runtime_versions() -> dict[str, str]:
+    versions = {"python": platform.python_version()}
+    for distribution in ("numpy", "pandas", "torch", "huggingface-hub"):
+        try:
+            versions[distribution] = importlib.metadata.version(distribution)
+        except importlib.metadata.PackageNotFoundError:
+            continue
+    return versions
 
 
 def _sha256(path: Path) -> str:
