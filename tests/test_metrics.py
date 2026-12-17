@@ -1,5 +1,6 @@
 import unittest
-from datetime import UTC, datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta, timezone
 
 from market_forecast_audit.forecast import Forecast
 from market_forecast_audit.metrics import evaluate_forecasts
@@ -87,31 +88,57 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertEqual(sum(group["forecast_count"] for group in by_year.values()), 12)
 
     def test_rank_ic_groups_equivalent_timestamp_offsets_by_instant(self):
-        rows = []
-        offset_timestamps = (
-            "2025-01-02T00:00:00+00:00",
-            "2025-01-01T19:00:00-05:00",
-            "2025-01-02T01:00:00+01:00",
-        )
-        for asset, target, actual, predicted in zip(
-            ("AAA", "BBB", "CCC"), offset_timestamps, (110, 100, 90), (109, 101, 91)
-        ):
-            rows.append(Forecast(asset, "2025-01-01T00:00:00+00:00", target, 1, 100, actual, "candidate", predicted))
+        offsets = {
+            "AAA": UTC,
+            "BBB": timezone(timedelta(hours=-5)),
+            "CCC": timezone(timedelta(hours=1)),
+        }
+        rows = [
+            replace(
+                row,
+                origin_timestamp=datetime.fromisoformat(row.origin_timestamp)
+                .astimezone(offsets[row.asset])
+                .isoformat(),
+                target_timestamp=datetime.fromisoformat(row.target_timestamp)
+                .astimezone(offsets[row.asset])
+                .isoformat(),
+            )
+            if row.model == "candidate"
+            else row
+            for row in self.forecasts(dates=2)
+        ]
 
-        report = evaluate_forecasts(
-            [
-                *rows,
-                *[
-                    Forecast(row.asset, row.origin_timestamp, row.target_timestamp, row.horizon,
-                             row.origin_close, row.actual_close, "last-value", 100)
-                    for row in rows
-                ],
-            ],
-            resamples=100,
-        )
+        report = evaluate_forecasts(rows, resamples=100)
 
-        self.assertEqual(report["models"]["candidate"]["rank_ic_date_count"], 1)
+        self.assertEqual(report["models"]["candidate"]["rank_ic_date_count"], 2)
         self.assertAlmostEqual(report["models"]["candidate"]["mean_cross_sectional_rank_ic"], 1.0)
+
+    def test_canonicalizes_offsets_before_pairing_and_diagnostic_slices(self):
+        local_offset = timezone(timedelta(hours=-5))
+        rows = [
+            replace(
+                row,
+                origin_timestamp=datetime.fromisoformat(row.origin_timestamp)
+                .astimezone(local_offset)
+                .isoformat(),
+                target_timestamp=datetime.fromisoformat(row.target_timestamp)
+                .astimezone(local_offset)
+                .isoformat(),
+            )
+            if row.model == "candidate"
+            else row
+            for row in self.forecasts(dates=3)
+        ]
+
+        report = evaluate_forecasts(rows, resamples=100)
+
+        comparison = report["paired_comparisons"]["candidate"]
+        self.assertTrue(comparison["panel_coverage"]["complete_match"])
+        self.assertEqual(comparison["paired_forecasts"], 9)
+        self.assertEqual(report["models"]["candidate"]["rank_ic_date_count"], 3)
+        dispersion = report["slice_metrics"]["candidate"]["by_cross_sectional_dispersion"]
+        self.assertEqual(set(dispersion), {"low", "middle", "high"})
+        self.assertEqual(sum(group["forecast_count"] for group in dispersion.values()), 9)
 
     def test_bootstrap_is_reproducible_for_a_fixed_seed(self):
         first = evaluate_forecasts(self.forecasts(), resamples=250, seed=33)

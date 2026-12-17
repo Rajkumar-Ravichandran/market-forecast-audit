@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 import numpy as np
@@ -57,9 +57,20 @@ def evaluate_forecasts(
     if len(set(sensitivity_lengths)) != len(sensitivity_lengths):
         raise ValueError("sensitivity block lengths must be unique")
 
-    by_model: dict[str, list[Forecast]] = defaultdict(list)
+    normalized_rows: list[Forecast] = []
     for row in rows:
         _validate_forecast(row)
+        normalized_rows.append(
+            replace(
+                row,
+                origin_timestamp=_canonical_timestamp(row.origin_timestamp).isoformat(),
+                target_timestamp=_canonical_timestamp(row.target_timestamp).isoformat(),
+            )
+        )
+    rows = normalized_rows
+
+    by_model: dict[str, list[Forecast]] = defaultdict(list)
+    for row in rows:
         by_model[row.model].append(row)
     if baseline_name not in by_model:
         raise ValueError(f"baseline model {baseline_name!r} is missing")
