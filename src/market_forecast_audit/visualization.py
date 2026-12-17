@@ -165,8 +165,9 @@ def render_audit_svg(report: dict[str, Any]) -> str:
             'Segoe UI, sans-serif" font-size="13">Positive error change favors the baseline. '
             'Bars show absolute MAE.</text>'),
             ('<text x="48" y="574" fill="#516176" font-family="-apple-system, BlinkMacSystemFont, '
-            'Segoe UI, sans-serif" font-size="13">Paired intervals use circular blocks of target dates; '
-            'they measure forecast error, not trading returns.</text>'),
+            'Segoe UI, sans-serif" font-size="13">Paired intervals use circular target-date blocks '
+            'and pool horizons; see JSON for horizon-specific results. Forecast scores are not '
+            'trading returns.</text>'),
             "</svg>",
         ]
     )
