@@ -58,13 +58,20 @@ def evaluate_forecasts(
         raise ValueError("sensitivity block lengths must be unique")
 
     normalized_rows: list[Forecast] = []
+    timezone_mode: bool | None = None
     for row in rows:
         _validate_forecast(row)
+        origin_timestamp = _canonical_timestamp(row.origin_timestamp)
+        target_timestamp = _canonical_timestamp(row.target_timestamp)
+        timezone_aware = origin_timestamp.utcoffset() is not None
+        if timezone_mode is not None and timezone_aware != timezone_mode:
+            raise ValueError("forecast timestamps must use one consistent timezone format")
+        timezone_mode = timezone_aware
         normalized_rows.append(
             replace(
                 row,
-                origin_timestamp=_canonical_timestamp(row.origin_timestamp).isoformat(),
-                target_timestamp=_canonical_timestamp(row.target_timestamp).isoformat(),
+                origin_timestamp=origin_timestamp.isoformat(),
+                target_timestamp=target_timestamp.isoformat(),
             )
         )
     rows = normalized_rows

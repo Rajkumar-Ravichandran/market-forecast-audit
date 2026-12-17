@@ -140,6 +140,17 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertEqual(set(dispersion), {"low", "middle", "high"})
         self.assertEqual(sum(group["forecast_count"] for group in dispersion.values()), 9)
 
+    def test_rejects_mixed_naive_and_timezone_aware_timestamps(self):
+        rows = self.forecasts(dates=3)
+        rows[0] = replace(
+            rows[0],
+            origin_timestamp="2025-01-01T00:00:00",
+            target_timestamp="2025-01-02T00:00:00",
+        )
+
+        with self.assertRaisesRegex(ValueError, "one consistent timezone format"):
+            evaluate_forecasts(rows, resamples=100)
+
     def test_bootstrap_is_reproducible_for_a_fixed_seed(self):
         first = evaluate_forecasts(self.forecasts(), resamples=250, seed=33)
         second = evaluate_forecasts(self.forecasts(), resamples=250, seed=33)

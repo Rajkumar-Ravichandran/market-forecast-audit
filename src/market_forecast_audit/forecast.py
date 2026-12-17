@@ -122,6 +122,7 @@ def read_forecasts(path: str | Path) -> list[Forecast]:
         if missing:
             raise ValueError(f"forecast CSV is missing columns: {', '.join(missing)}")
         rows: list[Forecast] = []
+        timezone_mode: bool | None = None
         for row_number, row in enumerate(reader, start=2):
             if None in row:
                 raise ValueError(f"invalid forecast on CSV row {row_number}: more values than header columns")
@@ -142,9 +143,13 @@ def read_forecasts(path: str | Path) -> list[Forecast]:
                 target_time = datetime.fromisoformat(target)
                 if target_time <= origin_time:
                     raise ValueError("target_timestamp must be after origin_timestamp")
-                if origin_time.utcoffset() is not None:
+                timezone_aware = origin_time.utcoffset() is not None
+                if timezone_mode is not None and timezone_aware != timezone_mode:
+                    raise ValueError("forecast timestamps must use one consistent timezone format")
+                timezone_mode = timezone_aware
+                if timezone_aware:
                     origin = origin_time.astimezone(UTC).isoformat()
-                if target_time.utcoffset() is not None:
+                if timezone_aware:
                     target = target_time.astimezone(UTC).isoformat()
                 forecast = Forecast(
                     asset=forecast.asset,
