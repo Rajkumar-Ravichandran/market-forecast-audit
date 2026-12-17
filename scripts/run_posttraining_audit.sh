@@ -6,6 +6,8 @@ DATA_FILE=${DATA_FILE:-/tmp/market-forecast-audit-binance-2024-2026.csv}
 OUTPUT_DIR=${OUTPUT_DIR:-/tmp/market-forecast-audit-run}
 KRONOS_DIR=${KRONOS_DIR:-$OUTPUT_DIR/upstream-Kronos}
 KRONOS_COMMIT=67b630e67f6a18c9e9be918d9b4337c960db1e9a
+MODEL_REVISION=f4e68697d9d5aed55cef5c96aabc3376bcad9f81
+TOKENIZER_REVISION=26966d0035065a0cae0ebad7af8ece35bc1fb51c
 
 cd "$PROJECT_ROOT"
 python scripts/prepare_binance_data.py --output "$DATA_FILE"
@@ -29,6 +31,8 @@ fi
 mkdir -p "$OUTPUT_DIR"
 market-audit kronos "$DATA_FILE" "$OUTPUT_DIR/kronos.csv" \
     --upstream-repo "$KRONOS_DIR" \
+    --model-revision "$MODEL_REVISION" \
+    --tokenizer-revision "$TOKENIZER_REVISION" \
     --lookback 90 \
     --horizon 5 \
     --stride 5 \

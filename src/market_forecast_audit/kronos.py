@@ -26,7 +26,9 @@ def load_kronos_predictor(
     upstream_repo: str | Path,
     *,
     model_id: str = "NeoQuasar/Kronos-mini",
+    model_revision: str | None = None,
     tokenizer_id: str = "NeoQuasar/Kronos-Tokenizer-2k",
+    tokenizer_revision: str | None = None,
     device: str = "cpu",
     max_context: int = 2048,
 ) -> KronosRuntime:
@@ -48,9 +50,12 @@ def load_kronos_predictor(
             "and use a compatible upstream Kronos checkout."
         ) from error
 
-    hub = HfApi()
-    model_revision = hub.model_info(model_id).sha
-    tokenizer_revision = hub.model_info(tokenizer_id).sha
+    if model_revision is None or tokenizer_revision is None:
+        hub = HfApi()
+        if model_revision is None:
+            model_revision = hub.model_info(model_id).sha
+        if tokenizer_revision is None:
+            tokenizer_revision = hub.model_info(tokenizer_id).sha
     tokenizer = KronosTokenizer.from_pretrained(tokenizer_id, revision=tokenizer_revision)
     model = Kronos.from_pretrained(model_id, revision=model_revision)
     predictor = KronosPredictor(model, tokenizer, device=device, max_context=max_context)
