@@ -141,9 +141,14 @@ def read_forecasts(path: str | Path) -> list[Forecast]:
                 )
                 origin_time = datetime.fromisoformat(origin)
                 target_time = datetime.fromisoformat(target)
+                timezone_aware = origin_time.utcoffset() is not None
+                target_timezone_aware = target_time.utcoffset() is not None
+                if timezone_aware != target_timezone_aware:
+                    raise ValueError(
+                        "origin and target timestamps must use compatible timezone formats"
+                    )
                 if target_time <= origin_time:
                     raise ValueError("target_timestamp must be after origin_timestamp")
-                timezone_aware = origin_time.utcoffset() is not None
                 if timezone_mode is not None and timezone_aware != timezone_mode:
                     raise ValueError("forecast timestamps must use one consistent timezone format")
                 timezone_mode = timezone_aware
@@ -183,6 +188,8 @@ def _validate_forecast_row(forecast: Forecast) -> None:
     try:
         origin = datetime.fromisoformat(forecast.origin_timestamp)
         target = datetime.fromisoformat(forecast.target_timestamp)
+        if (origin.utcoffset() is None) != (target.utcoffset() is None):
+            raise ValueError("origin and target timestamps must use compatible timezone formats")
         if target <= origin:
             raise ValueError("target_timestamp must be after origin_timestamp")
     except TypeError as error:
