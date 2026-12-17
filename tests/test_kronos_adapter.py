@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import ModuleType
+from unittest.mock import patch
 
 from market_forecast_audit.data import PriceBar
 from market_forecast_audit.kronos import kronos_forecasts, load_kronos_predictor
@@ -122,6 +124,36 @@ class KronosAdapterTests(unittest.TestCase):
             self.assertRaisesRegex(ValueError, "does not contain a model folder"),
         ):
             load_kronos_predictor(Path(directory))
+
+    def test_loader_uses_pinned_model_revisions_without_latest_lookup(self):
+        model_module = ModuleType("model")
+        model_module.Kronos = type(
+            "Kronos", (), {"from_pretrained": staticmethod(lambda *args, **kwargs: (args, kwargs))}
+        )
+        model_module.KronosTokenizer = type(
+            "KronosTokenizer",
+            (),
+            {"from_pretrained": staticmethod(lambda *args, **kwargs: (args, kwargs))},
+        )
+        model_module.KronosPredictor = lambda model, tokenizer, **kwargs: (model, tokenizer, kwargs)
+        hub_module = ModuleType("huggingface_hub")
+        hub_module.HfApi = lambda: (_ for _ in ()).throw(
+            AssertionError("pinned run must not resolve latest revisions")
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "model").mkdir()
+            with patch.dict("sys.modules", {"model": model_module, "huggingface_hub": hub_module}):
+                runtime = load_kronos_predictor(
+                    directory,
+                    model_revision="model-commit",
+                    tokenizer_revision="tokenizer-commit",
+                )
+
+        self.assertEqual(runtime.model_revision, "model-commit")
+        self.assertEqual(runtime.tokenizer_revision, "tokenizer-commit")
+        self.assertEqual(runtime.predictor[0][1]["revision"], "model-commit")
+        self.assertEqual(runtime.predictor[1][1]["revision"], "tokenizer-commit")
 
 
 if __name__ == "__main__":

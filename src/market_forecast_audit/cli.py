@@ -42,7 +42,9 @@ def main() -> None:
     kronos.add_argument("output", type=Path)
     kronos.add_argument("--upstream-repo", type=Path, required=True)
     kronos.add_argument("--model-id", default="NeoQuasar/Kronos-mini")
+    kronos.add_argument("--model-revision", help="Pin a Hugging Face model commit")
     kronos.add_argument("--tokenizer-id", default="NeoQuasar/Kronos-Tokenizer-2k")
+    kronos.add_argument("--tokenizer-revision", help="Pin a Hugging Face tokenizer commit")
     kronos.add_argument("--device", default="cpu")
     kronos.add_argument("--lookback", type=int, default=256)
     kronos.add_argument("--horizon", type=int, default=1)
@@ -122,7 +124,9 @@ def main() -> None:
         runtime = load_kronos_predictor(
             args.upstream_repo,
             model_id=args.model_id,
+            model_revision=args.model_revision,
             tokenizer_id=args.tokenizer_id,
+            tokenizer_revision=args.tokenizer_revision,
             device=args.device,
             max_context=args.max_context,
         )
