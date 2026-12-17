@@ -37,7 +37,7 @@ Use a UTF-8 CSV with these required columns:
 timestamp,asset,open,high,low,close,volume
 ```
 
-Timestamps must be ISO-8601 and unique for each asset. Rows must be sorted by asset and timestamp. Prices must be finite and positive. The high and low columns must contain the open and close. Volume must be finite and non-negative. Keep licensing and source details with any external dataset. Do not add private brokerage data or credentials.
+Timestamps must be ISO-8601 and unique for each asset. Rows must be sorted by asset and timestamp. Prices must be finite and positive. The high and low columns must contain the open and close. Volume must be finite and non-negative. The CSV reader rejects duplicate headers and rows with extra values. Keep licensing and source details with any external dataset. Do not add private brokerage data or credentials.
 
 Forecast errors are log-return errors. Direction accuracy counts each forecast as a hit when predicted and realized returns have the same sign. RankIC is Spearman correlation across assets for each target date and requires at least three assets with non-constant ranks. The paired bootstrap first averages asset-level error differences within each date, then resamples circular blocks of dates. This keeps assets from one date in the same cluster. The reported interval measures sampling variation across this date panel. It does not include model or dataset selection uncertainty.
 

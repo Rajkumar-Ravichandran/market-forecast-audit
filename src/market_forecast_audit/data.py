@@ -28,6 +28,11 @@ def load_bars(path: str | Path) -> list[PriceBar]:
         reader = csv.DictReader(file)
         if reader.fieldnames is None:
             raise ValueError("CSV is empty or has no header")
+        duplicate_columns = sorted(
+            {name for name in reader.fieldnames if reader.fieldnames.count(name) > 1}
+        )
+        if duplicate_columns:
+            raise ValueError(f"CSV has duplicate columns: {', '.join(duplicate_columns)}")
         missing = [name for name in REQUIRED_COLUMNS if name not in reader.fieldnames]
         if missing:
             raise ValueError(f"CSV is missing required columns: {', '.join(missing)}")
@@ -37,6 +42,8 @@ def load_bars(path: str | Path) -> list[PriceBar]:
         previous: tuple[str, datetime] | None = None
         timezone_mode: bool | None = None
         for row_number, row in enumerate(reader, start=2):
+            if None in row:
+                raise ValueError(f"CSV row {row_number} has more values than header columns")
             try:
                 timestamp = datetime.fromisoformat(row["timestamp"].strip())
                 timezone_aware = timestamp.utcoffset() is not None

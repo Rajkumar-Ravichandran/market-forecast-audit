@@ -55,6 +55,24 @@ class PriceCsvValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "at least one"):
             load_bars(empty)
 
+    def test_rejects_duplicate_headers_and_extra_row_values(self):
+        duplicate = self.write_rows(
+            [self.row()],
+            columns=("timestamp", "asset", "open", "open", "high", "low", "close", "volume"),
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate columns: open"):
+            load_bars(duplicate)
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "prices.csv"
+            path.write_text(
+                "timestamp,asset,open,high,low,close,volume\n"
+                "2025-01-01T00:00:00Z,AAA,10,11,9,10.5,100,unexpected\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "more values than header columns"):
+                load_bars(path)
+
     def test_rejects_duplicate_asset_timestamp(self):
         row = self.row()
         with self.assertRaisesRegex(ValueError, "duplicate"):
