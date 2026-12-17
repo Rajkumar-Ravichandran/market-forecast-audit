@@ -72,6 +72,7 @@ class RuntimeMetadataTests(unittest.TestCase):
                 main()
 
             report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["schema_version"], 2)
             self.assertEqual(report["config"]["sensitivity_block_lengths"], [1, 2, 4])
             candidate = report["paired_comparisons"]["candidate"]
             self.assertTrue(candidate["panel_coverage"]["complete_match"])
