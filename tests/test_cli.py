@@ -75,6 +75,11 @@ class RuntimeMetadataTests(unittest.TestCase):
             self.assertEqual(report["config"]["sensitivity_block_lengths"], [1, 2, 4])
             candidate = report["paired_comparisons"]["candidate"]
             self.assertEqual(set(candidate["mae_delta_ci_sensitivity"]), {"1", "2", "4"})
+            self.assertEqual(candidate["by_horizon"]["1"]["status"], "evaluated")
+            self.assertEqual(
+                set(candidate["by_horizon"]["1"]["mae_delta_ci_sensitivity"]),
+                {"1", "2", "4"},
+            )
             self.assertEqual(
                 candidate["mae_delta_ci_sensitivity"]["2"], candidate["mae_delta_ci"]
             )

@@ -29,6 +29,7 @@ class AuditSvgTests(unittest.TestCase):
         self.assertIn("5-step horizon", svg)
         self.assertIn("model &lt;candidate&gt;", svg)
         self.assertIn("same as baseline", svg)
+        self.assertIn("horizon-specific results", svg)
         self.assertIn("cx=\"971.6\"", svg)
 
     def test_rejects_invalid_metric_and_interval(self):

@@ -84,10 +84,62 @@ class ForecastEvaluationTests(unittest.TestCase):
         sensitivity = comparison["mae_delta_ci_sensitivity"]
         self.assertEqual(set(sensitivity), {"1", "2", "4", "8"})
         self.assertEqual(sensitivity["4"], comparison["mae_delta_ci"])
+        self.assertEqual(
+            comparison["by_horizon"]["1"]["mae_delta_ci_sensitivity"]["4"],
+            comparison["by_horizon"]["1"]["mae_delta_ci"],
+        )
         for interval in sensitivity.values():
             self.assertEqual(interval["date_count"], 8)
             self.assertLessEqual(interval["lower"], interval["mean_delta"])
             self.assertGreaterEqual(interval["upper"], interval["mean_delta"])
+
+    def test_reports_paired_uncertainty_separately_for_each_horizon(self):
+        rows = []
+        start = datetime(2025, 1, 1, tzinfo=UTC)
+        for day in range(8):
+            target = (start + timedelta(days=day + 5)).isoformat()
+            for horizon, origin_offset, candidate_price in ((1, 4, 110), (5, 0, 130)):
+                origin = (start + timedelta(days=day + origin_offset)).isoformat()
+                for model, predicted in (("last-value", 100), ("candidate", candidate_price)):
+                    rows.append(Forecast(
+                        "AAA", origin, target, horizon, 100, 110, model, predicted
+                    ))
+
+        report = evaluate_forecasts(rows, resamples=200, seed=41)
+        comparison = report["paired_comparisons"]["candidate"]
+        short_horizon = comparison["by_horizon"]["1"]
+        long_horizon = comparison["by_horizon"]["5"]
+
+        self.assertEqual(short_horizon["status"], "evaluated")
+        self.assertEqual(short_horizon["paired_forecasts"], 8)
+        self.assertEqual(short_horizon["target_date_count"], 8)
+        self.assertLess(short_horizon["mae_delta_ci"]["mean_delta"], 0)
+        self.assertEqual(long_horizon["status"], "evaluated")
+        self.assertEqual(long_horizon["paired_forecasts"], 8)
+        self.assertGreater(long_horizon["mae_delta_ci"]["mean_delta"], 0)
+
+    def test_horizon_with_one_target_date_is_reported_as_not_evaluable(self):
+        rows = self.forecasts(dates=4)
+        rows = [
+            Forecast(
+                row.asset,
+                row.origin_timestamp,
+                row.target_timestamp,
+                5 if row.origin_timestamp.startswith("2025-01-01") else 1,
+                row.origin_close,
+                row.actual_close,
+                row.model,
+                row.predicted_close,
+            )
+            for row in rows
+        ]
+
+        report = evaluate_forecasts(rows, resamples=100, seed=43)
+        horizon_five = report["paired_comparisons"]["candidate"]["by_horizon"]["5"]
+
+        self.assertEqual(horizon_five["status"], "not_evaluable")
+        self.assertEqual(horizon_five["target_date_count"], 1)
+        self.assertNotIn("mae_delta_ci", horizon_five)
 
     def test_rejects_invalid_or_duplicate_sensitivity_block_lengths(self):
         for lengths in ((0,), (1, 1), (True,)):

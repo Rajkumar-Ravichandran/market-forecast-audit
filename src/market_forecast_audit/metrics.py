@@ -77,6 +77,9 @@ def evaluate_forecasts(
         if not shared:
             raise ValueError(f"model {model_name!r} has no forecast origins in common with the baseline")
         daily_differences: dict[str, list[float]] = defaultdict(list)
+        differences_by_horizon: dict[int, dict[str, list[float]]] = defaultdict(
+            lambda: defaultdict(list)
+        )
         for key in shared:
             model_row, baseline_row = model[key], baseline[key]
             if (
@@ -90,7 +93,10 @@ def evaluate_forecasts(
             baseline_error = abs(
                 math.log(baseline_row.predicted_close / baseline_row.origin_close) - actual_return
             )
-            daily_differences[model_row.target_timestamp].append(model_error - baseline_error)
+            difference = model_error - baseline_error
+            target_date = model_row.target_timestamp
+            daily_differences[target_date].append(difference)
+            differences_by_horizon[model_row.horizon][target_date].append(difference)
         comparison: dict[str, object] = {
             "against": baseline_name,
             "paired_forecasts": len(shared),
@@ -102,19 +108,25 @@ def evaluate_forecasts(
                     seed=seed,
                 )
             ),
+            "by_horizon": {
+                str(horizon): _comparison_uncertainty(
+                    horizon_differences,
+                    paired_forecasts=sum(map(len, horizon_differences.values())),
+                    block_length=block_length,
+                    sensitivity_lengths=sensitivity_lengths,
+                    resamples=resamples,
+                    seed=seed,
+                )
+                for horizon, horizon_differences in sorted(differences_by_horizon.items())
+            },
         }
         if sensitivity_lengths:
-            comparison["mae_delta_ci_sensitivity"] = {
-                str(length): _bootstrap_as_dict(
-                    _block_bootstrap_interval(
-                        daily_differences,
-                        block_length=length,
-                        resamples=resamples,
-                        seed=seed,
-                    )
-                )
-                for length in sensitivity_lengths
-            }
+            comparison["mae_delta_ci_sensitivity"] = _comparison_sensitivity(
+                daily_differences,
+                sensitivity_lengths=sensitivity_lengths,
+                resamples=resamples,
+                seed=seed,
+            )
         comparisons[model_name] = comparison
 
     return {
@@ -286,4 +298,63 @@ def _bootstrap_as_dict(interval: BootstrapInterval) -> dict[str, float | int]:
         "date_count": interval.date_count,
         "block_length": interval.block_length,
         "resamples": interval.resamples,
+    }
+
+
+def _comparison_uncertainty(
+    daily_differences: dict[str, list[float]],
+    *,
+    paired_forecasts: int,
+    block_length: int,
+    sensitivity_lengths: tuple[int, ...],
+    resamples: int,
+    seed: int,
+) -> dict[str, object]:
+    if len(daily_differences) < 2:
+        return {
+            "paired_forecasts": paired_forecasts,
+            "status": "not_evaluable",
+            "reason": "paired block bootstrap requires at least two target dates",
+            "target_date_count": len(daily_differences),
+        }
+    result: dict[str, object] = {
+        "paired_forecasts": paired_forecasts,
+        "status": "evaluated",
+        "target_date_count": len(daily_differences),
+        "mae_delta_ci": _bootstrap_as_dict(
+            _block_bootstrap_interval(
+                daily_differences,
+                block_length=block_length,
+                resamples=resamples,
+                seed=seed,
+            )
+        ),
+    }
+    if sensitivity_lengths:
+        result["mae_delta_ci_sensitivity"] = _comparison_sensitivity(
+            daily_differences,
+            sensitivity_lengths=sensitivity_lengths,
+            resamples=resamples,
+            seed=seed,
+        )
+    return result
+
+
+def _comparison_sensitivity(
+    daily_differences: dict[str, list[float]],
+    *,
+    sensitivity_lengths: tuple[int, ...],
+    resamples: int,
+    seed: int,
+) -> dict[str, dict[str, float | int]]:
+    return {
+        str(length): _bootstrap_as_dict(
+            _block_bootstrap_interval(
+                daily_differences,
+                block_length=length,
+                resamples=resamples,
+                seed=seed,
+            )
+        )
+        for length in sensitivity_lengths
     }
