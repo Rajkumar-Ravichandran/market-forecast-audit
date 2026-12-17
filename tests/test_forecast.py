@@ -144,6 +144,28 @@ class BaselineForecastTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "one consistent timezone format"):
                 read_forecasts(path)
 
+    def test_rejects_mixed_timezone_formats_within_a_forecast_row(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "forecasts.csv"
+            with path.open("w", newline="", encoding="utf-8") as file:
+                writer = csv.writer(file)
+                writer.writerow(FORECAST_COLUMNS)
+                writer.writerow(
+                    (
+                        "AAA",
+                        "2025-01-01T00:00:00+00:00",
+                        "2025-01-02T00:00:00",
+                        1,
+                        100,
+                        101,
+                        "last-value",
+                        100,
+                    )
+                )
+
+            with self.assertRaisesRegex(ValueError, "compatible timezone formats"):
+                read_forecasts(path)
+
 
 if __name__ == "__main__":
     unittest.main()

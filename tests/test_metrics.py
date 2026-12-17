@@ -151,6 +151,17 @@ class ForecastEvaluationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one consistent timezone format"):
             evaluate_forecasts(rows, resamples=100)
 
+    def test_rejects_incompatible_timezone_modes_within_a_forecast(self):
+        rows = self.forecasts(dates=3)
+        rows[0] = replace(
+            rows[0],
+            origin_timestamp="2025-01-01T00:00:00+00:00",
+            target_timestamp="2025-01-02T00:00:00",
+        )
+
+        with self.assertRaisesRegex(ValueError, "compatible timezone formats"):
+            evaluate_forecasts(rows, resamples=100)
+
     def test_bootstrap_is_reproducible_for_a_fixed_seed(self):
         first = evaluate_forecasts(self.forecasts(), resamples=250, seed=33)
         second = evaluate_forecasts(self.forecasts(), resamples=250, seed=33)
