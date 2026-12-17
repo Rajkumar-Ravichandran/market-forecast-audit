@@ -74,15 +74,15 @@ class RuntimeMetadataTests(unittest.TestCase):
             report = json.loads(report_path.read_text(encoding="utf-8"))
             self.assertEqual(report["config"]["sensitivity_block_lengths"], [1, 2, 4])
             candidate = report["paired_comparisons"]["candidate"]
+            self.assertTrue(candidate["panel_coverage"]["complete_match"])
+            self.assertTrue(candidate["panel_coverage"]["by_horizon"]["1"]["complete_match"])
             self.assertEqual(set(candidate["mae_delta_ci_sensitivity"]), {"1", "2", "4"})
             self.assertEqual(candidate["by_horizon"]["1"]["status"], "evaluated")
             self.assertEqual(
                 set(candidate["by_horizon"]["1"]["mae_delta_ci_sensitivity"]),
                 {"1", "2", "4"},
             )
-            self.assertEqual(
-                candidate["mae_delta_ci_sensitivity"]["2"], candidate["mae_delta_ci"]
-            )
+            self.assertEqual(candidate["mae_delta_ci_sensitivity"]["2"], candidate["mae_delta_ci"])
 
 
 if __name__ == "__main__":

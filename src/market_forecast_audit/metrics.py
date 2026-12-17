@@ -78,6 +78,14 @@ def evaluate_forecasts(
         shared = sorted(model_keys & baseline_keys)
         if not shared:
             raise ValueError(f"model {model_name!r} has no forecast origins in common with the baseline")
+        panel_coverage = _panel_coverage(baseline_keys, model_keys)
+        panel_coverage["by_horizon"] = {
+            str(horizon): _panel_coverage(
+                {key for key in baseline_keys if key[2] == horizon},
+                {key for key in model_keys if key[2] == horizon},
+            )
+            for horizon in sorted({key[2] for key in baseline_keys | model_keys})
+        }
         daily_differences: dict[str, list[float]] = defaultdict(list)
         differences_by_horizon: dict[int, dict[str, list[float]]] = defaultdict(
             lambda: defaultdict(list)
@@ -102,14 +110,7 @@ def evaluate_forecasts(
         comparison: dict[str, object] = {
             "against": baseline_name,
             "paired_forecasts": len(shared),
-            "panel_coverage": {
-                "baseline_forecasts": len(baseline),
-                "candidate_forecasts": len(model),
-                "paired_forecasts": len(shared),
-                "baseline_only_forecasts": len(baseline_keys - model_keys),
-                "candidate_only_forecasts": len(model_keys - baseline_keys),
-                "complete_match": model_keys == baseline_keys,
-            },
+            "panel_coverage": panel_coverage,
             "mae_delta_ci": _bootstrap_as_dict(
                 _block_bootstrap_interval(
                     daily_differences,
@@ -244,6 +245,20 @@ def _index_forecasts(rows: list[Forecast]) -> dict[tuple[str, str, int], Forecas
             raise ValueError(f"duplicate model forecast for asset, origin, and horizon: {key}")
         indexed[key] = row
     return indexed
+
+
+def _panel_coverage(
+    baseline_keys: set[tuple[str, str, int]],
+    candidate_keys: set[tuple[str, str, int]],
+) -> dict[str, object]:
+    return {
+        "baseline_forecasts": len(baseline_keys),
+        "candidate_forecasts": len(candidate_keys),
+        "paired_forecasts": len(baseline_keys & candidate_keys),
+        "baseline_only_forecasts": len(baseline_keys - candidate_keys),
+        "candidate_only_forecasts": len(candidate_keys - baseline_keys),
+        "complete_match": baseline_keys == candidate_keys,
+    }
 
 
 def _validate_forecast(row: Forecast) -> None:
