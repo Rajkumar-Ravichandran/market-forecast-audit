@@ -5,7 +5,12 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from market_forecast_audit.data import PriceBar
-from market_forecast_audit.forecast import baseline_forecasts, read_forecasts, write_forecasts
+from market_forecast_audit.forecast import (
+    FORECAST_COLUMNS,
+    baseline_forecasts,
+    read_forecasts,
+    write_forecasts,
+)
 
 
 class BaselineForecastTests(unittest.TestCase):
@@ -103,6 +108,40 @@ class BaselineForecastTests(unittest.TestCase):
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "more values than header columns"):
+                read_forecasts(path)
+
+    def test_rejects_mixed_naive_and_timezone_aware_rows(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "forecasts.csv"
+            with path.open("w", newline="", encoding="utf-8") as file:
+                writer = csv.writer(file)
+                writer.writerow(FORECAST_COLUMNS)
+                writer.writerow(
+                    (
+                        "AAA",
+                        "2025-01-01T00:00:00+00:00",
+                        "2025-01-02T00:00:00+00:00",
+                        1,
+                        100,
+                        101,
+                        "last-value",
+                        100,
+                    )
+                )
+                writer.writerow(
+                    (
+                        "BBB",
+                        "2025-01-01T00:00:00",
+                        "2025-01-02T00:00:00",
+                        1,
+                        100,
+                        101,
+                        "last-value",
+                        100,
+                    )
+                )
+
+            with self.assertRaisesRegex(ValueError, "one consistent timezone format"):
                 read_forecasts(path)
 
 

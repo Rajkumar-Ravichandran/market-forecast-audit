@@ -5,7 +5,8 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 
 import numpy as np
 
@@ -56,9 +57,27 @@ def evaluate_forecasts(
     if len(set(sensitivity_lengths)) != len(sensitivity_lengths):
         raise ValueError("sensitivity block lengths must be unique")
 
-    by_model: dict[str, list[Forecast]] = defaultdict(list)
+    normalized_rows: list[Forecast] = []
+    timezone_mode: bool | None = None
     for row in rows:
         _validate_forecast(row)
+        origin_timestamp = _canonical_timestamp(row.origin_timestamp)
+        target_timestamp = _canonical_timestamp(row.target_timestamp)
+        timezone_aware = origin_timestamp.utcoffset() is not None
+        if timezone_mode is not None and timezone_aware != timezone_mode:
+            raise ValueError("forecast timestamps must use one consistent timezone format")
+        timezone_mode = timezone_aware
+        normalized_rows.append(
+            replace(
+                row,
+                origin_timestamp=origin_timestamp.isoformat(),
+                target_timestamp=target_timestamp.isoformat(),
+            )
+        )
+    rows = normalized_rows
+
+    by_model: dict[str, list[Forecast]] = defaultdict(list)
+    for row in rows:
         by_model[row.model].append(row)
     if baseline_name not in by_model:
         raise ValueError(f"baseline model {baseline_name!r} is missing")
@@ -161,7 +180,7 @@ def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
     absolute_errors: list[float] = []
     squared_errors: list[float] = []
     direction_hits: list[bool] = []
-    grouped: dict[str, list[Forecast]] = defaultdict(list)
+    grouped: dict[datetime, list[Forecast]] = defaultdict(list)
     for row in rows:
         actual_return = math.log(row.actual_close / row.origin_close)
         predicted_return = math.log(row.predicted_close / row.origin_close)
@@ -169,7 +188,7 @@ def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
         absolute_errors.append(abs(error))
         squared_errors.append(error * error)
         direction_hits.append((predicted_return >= 0) == (actual_return >= 0))
-        grouped[row.target_timestamp].append(row)
+        grouped[_canonical_timestamp(row.target_timestamp)].append(row)
 
     rank_correlations: list[float] = []
     for same_date in grouped.values():
@@ -221,9 +240,9 @@ def _slice_metrics(
 
 
 def _dispersion_labels(rows: list[Forecast]) -> dict[tuple[str, int], str]:
-    returns_by_period: dict[tuple[str, int], list[float]] = defaultdict(list)
+    returns_by_period: dict[tuple[datetime, int], list[float]] = defaultdict(list)
     for row in rows:
-        period = (row.target_timestamp, row.horizon)
+        period = (_canonical_timestamp(row.target_timestamp), row.horizon)
         returns_by_period[period].append(math.log(row.actual_close / row.origin_close))
     dispersion = {
         period: float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
@@ -233,8 +252,15 @@ def _dispersion_labels(rows: list[Forecast]) -> dict[tuple[str, int], str]:
     count = len(ranked)
     labels = ("low", "middle", "high")
     return {
-        period: labels[min(2, (rank * 3) // count)] for rank, period in enumerate(ranked)
+        (period[0].isoformat(), period[1]): labels[min(2, (rank * 3) // count)]
+        for rank, period in enumerate(ranked)
     }
+
+
+def _canonical_timestamp(value: str) -> datetime:
+    """Group equivalent aware timestamps by instant and naive timestamps by value."""
+    parsed = datetime.fromisoformat(value)
+    return parsed.astimezone(UTC) if parsed.utcoffset() is not None else parsed
 
 
 def _index_forecasts(rows: list[Forecast]) -> dict[tuple[str, str, int], Forecast]:
