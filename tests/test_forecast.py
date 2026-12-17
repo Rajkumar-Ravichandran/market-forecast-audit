@@ -86,6 +86,25 @@ class BaselineForecastTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "target_timestamp must be after"):
                 read_forecasts(path)
 
+    def test_rejects_duplicate_headers_and_extra_row_values(self):
+        header = "asset,origin_timestamp,target_timestamp,horizon,origin_close,actual_close,model,predicted_close"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "forecasts.csv"
+            path.write_text(
+                "asset,origin_timestamp,target_timestamp,horizon,origin_close,actual_close,model,predicted_close,predicted_close\n"
+                "AAA,2025-01-01T00:00:00Z,2025-01-02T00:00:00Z,1,10,11,x,11,12\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "duplicate columns: predicted_close"):
+                read_forecasts(path)
+
+            path.write_text(
+                header + "\nAAA,2025-01-01T00:00:00Z,2025-01-02T00:00:00Z,1,10,11,x,11,extra\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "more values than header columns"):
+                read_forecasts(path)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -113,11 +113,18 @@ def read_forecasts(path: str | Path) -> list[Forecast]:
         reader = csv.DictReader(file)
         if reader.fieldnames is None:
             raise ValueError("forecast CSV is empty or has no header")
+        duplicate_columns = sorted(
+            {name for name in reader.fieldnames if reader.fieldnames.count(name) > 1}
+        )
+        if duplicate_columns:
+            raise ValueError(f"forecast CSV has duplicate columns: {', '.join(duplicate_columns)}")
         missing = [name for name in FORECAST_COLUMNS if name not in reader.fieldnames]
         if missing:
             raise ValueError(f"forecast CSV is missing columns: {', '.join(missing)}")
         rows: list[Forecast] = []
         for row_number, row in enumerate(reader, start=2):
+            if None in row:
+                raise ValueError(f"invalid forecast on CSV row {row_number}: more values than header columns")
             try:
                 origin = row["origin_timestamp"].strip()
                 target = row["target_timestamp"].strip()
