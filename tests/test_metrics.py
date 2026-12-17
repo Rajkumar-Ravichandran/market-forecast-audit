@@ -45,6 +45,17 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertLessEqual(interval["lower"], interval["mean_delta"])
         self.assertGreaterEqual(interval["upper"], interval["mean_delta"])
         self.assertEqual(interval["date_count"], 8)
+        self.assertEqual(
+            report["paired_comparisons"]["candidate"]["panel_coverage"],
+            {
+                "baseline_forecasts": 24,
+                "candidate_forecasts": 24,
+                "paired_forecasts": 24,
+                "baseline_only_forecasts": 0,
+                "candidate_only_forecasts": 0,
+                "complete_match": True,
+            },
+        )
 
         slices = report["slice_metrics"]["candidate"]
         self.assertEqual(slices["by_asset"]["AAA"]["forecast_count"], 8)
@@ -164,6 +175,22 @@ class ForecastEvaluationTests(unittest.TestCase):
         rows.append(rows[0])
         with self.assertRaisesRegex(ValueError, "duplicate model forecast"):
             evaluate_forecasts(rows, resamples=100)
+
+    def test_reports_incomplete_candidate_panel_without_hiding_rows(self):
+        rows = self.forecasts()
+        removed = next(index for index, row in enumerate(rows) if row.model == "candidate")
+        rows.pop(removed)
+
+        report = evaluate_forecasts(rows, resamples=100)
+
+        coverage = report["paired_comparisons"]["candidate"]["panel_coverage"]
+        self.assertEqual(coverage["baseline_forecasts"], 24)
+        self.assertEqual(coverage["candidate_forecasts"], 23)
+        self.assertEqual(coverage["paired_forecasts"], 23)
+        self.assertEqual(coverage["baseline_only_forecasts"], 1)
+        self.assertEqual(coverage["candidate_only_forecasts"], 0)
+        self.assertFalse(coverage["complete_match"])
+        self.assertEqual(report["models"]["candidate"]["forecast_count"], 23)
 
     def test_rejects_pairing_rows_with_different_actuals(self):
         rows = self.forecasts()

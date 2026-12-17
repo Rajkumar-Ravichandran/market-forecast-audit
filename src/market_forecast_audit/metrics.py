@@ -73,7 +73,9 @@ def evaluate_forecasts(
         if model_name == baseline_name:
             continue
         model = _index_forecasts(model_rows)
-        shared = sorted(set(model) & set(baseline))
+        model_keys = set(model)
+        baseline_keys = set(baseline)
+        shared = sorted(model_keys & baseline_keys)
         if not shared:
             raise ValueError(f"model {model_name!r} has no forecast origins in common with the baseline")
         daily_differences: dict[str, list[float]] = defaultdict(list)
@@ -100,6 +102,14 @@ def evaluate_forecasts(
         comparison: dict[str, object] = {
             "against": baseline_name,
             "paired_forecasts": len(shared),
+            "panel_coverage": {
+                "baseline_forecasts": len(baseline),
+                "candidate_forecasts": len(model),
+                "paired_forecasts": len(shared),
+                "baseline_only_forecasts": len(baseline_keys - model_keys),
+                "candidate_only_forecasts": len(model_keys - baseline_keys),
+                "complete_match": model_keys == baseline_keys,
+            },
             "mae_delta_ci": _bootstrap_as_dict(
                 _block_bootstrap_interval(
                     daily_differences,
