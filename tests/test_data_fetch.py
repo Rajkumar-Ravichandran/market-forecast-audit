@@ -1,4 +1,5 @@
 import hashlib
+import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +9,10 @@ from scripts import prepare_binance_data as fetcher
 
 
 class LfsDatasetFetcherTests(unittest.TestCase):
+    @unittest.skipUnless(
+        importlib.util.find_spec("certifi"),
+        "requires the optional market-data extra",
+    )
     def test_ssl_context_verifies_public_certificates_and_hostnames(self):
         context = fetcher._ssl_context()
 
@@ -22,7 +27,10 @@ class LfsDatasetFetcherTests(unittest.TestCase):
             f"size {len(payload)}\n"
         ).encode()
 
-        self.assertEqual(fetcher.parse_lfs_pointer(pointer), (hashlib.sha256(payload).hexdigest(), len(payload)))
+        self.assertEqual(
+            fetcher.parse_lfs_pointer(pointer),
+            (hashlib.sha256(payload).hexdigest(), len(payload)),
+        )
 
     def test_rejects_invalid_pointer(self):
         with self.assertRaisesRegex(ValueError, "valid Git LFS pointer"):
@@ -44,14 +52,14 @@ class LfsDatasetFetcherTests(unittest.TestCase):
     def test_download_verifies_sha256_and_uses_cache(self):
         data = b"minimal parquet fixture"
         digest = hashlib.sha256(data).hexdigest()
-        pointer = (
-            "version https://git-lfs.github.com/spec/v1\n"
-            f"oid sha256:{digest}\nsize {len(data)}\n"
-        ).encode()
+        pointer = f"version https://git-lfs.github.com/spec/v1\noid sha256:{digest}\nsize {len(data)}\n".encode()
         relative = "data/one.parquet"
         with (
             tempfile.TemporaryDirectory() as directory,
             patch.object(fetcher, "_fetch", return_value=pointer),
+            patch.object(
+                fetcher, "_ssl_context", return_value=fetcher.ssl.create_default_context()
+            ),
             patch.object(fetcher.urllib.request, "urlopen") as urlopen,
         ):
             urlopen.return_value.__enter__.return_value.read.side_effect = [data, b""]
@@ -69,6 +77,9 @@ class LfsDatasetFetcherTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as directory,
             patch.object(fetcher, "_fetch", return_value=pointer),
+            patch.object(
+                fetcher, "_ssl_context", return_value=fetcher.ssl.create_default_context()
+            ),
             patch.object(fetcher.urllib.request, "urlopen") as urlopen,
         ):
             urlopen.return_value.__enter__.return_value.read.side_effect = [
