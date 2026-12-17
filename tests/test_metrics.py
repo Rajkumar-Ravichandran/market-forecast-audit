@@ -54,6 +54,16 @@ class ForecastEvaluationTests(unittest.TestCase):
                 "baseline_only_forecasts": 0,
                 "candidate_only_forecasts": 0,
                 "complete_match": True,
+                "by_horizon": {
+                    "1": {
+                        "baseline_forecasts": 24,
+                        "candidate_forecasts": 24,
+                        "paired_forecasts": 24,
+                        "baseline_only_forecasts": 0,
+                        "candidate_only_forecasts": 0,
+                        "complete_match": True,
+                    }
+                },
             },
         )
 
@@ -191,6 +201,17 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertEqual(coverage["candidate_only_forecasts"], 0)
         self.assertFalse(coverage["complete_match"])
         self.assertEqual(report["models"]["candidate"]["forecast_count"], 23)
+        self.assertEqual(
+            coverage["by_horizon"]["1"],
+            {
+                "baseline_forecasts": 24,
+                "candidate_forecasts": 23,
+                "paired_forecasts": 23,
+                "baseline_only_forecasts": 1,
+                "candidate_only_forecasts": 0,
+                "complete_match": False,
+            },
+        )
 
     def test_rejects_pairing_rows_with_different_actuals(self):
         rows = self.forecasts()
