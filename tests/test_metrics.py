@@ -86,6 +86,33 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertIn("2026", by_year)
         self.assertEqual(sum(group["forecast_count"] for group in by_year.values()), 12)
 
+    def test_rank_ic_groups_equivalent_timestamp_offsets_by_instant(self):
+        rows = []
+        offset_timestamps = (
+            "2025-01-02T00:00:00+00:00",
+            "2025-01-01T19:00:00-05:00",
+            "2025-01-02T01:00:00+01:00",
+        )
+        for asset, target, actual, predicted in zip(
+            ("AAA", "BBB", "CCC"), offset_timestamps, (110, 100, 90), (109, 101, 91)
+        ):
+            rows.append(Forecast(asset, "2025-01-01T00:00:00+00:00", target, 1, 100, actual, "candidate", predicted))
+
+        report = evaluate_forecasts(
+            [
+                *rows,
+                *[
+                    Forecast(row.asset, row.origin_timestamp, row.target_timestamp, row.horizon,
+                             row.origin_close, row.actual_close, "last-value", 100)
+                    for row in rows
+                ],
+            ],
+            resamples=100,
+        )
+
+        self.assertEqual(report["models"]["candidate"]["rank_ic_date_count"], 1)
+        self.assertAlmostEqual(report["models"]["candidate"]["mean_cross_sectional_rank_ic"], 1.0)
+
     def test_bootstrap_is_reproducible_for_a_fixed_seed(self):
         first = evaluate_forecasts(self.forecasts(), resamples=250, seed=33)
         second = evaluate_forecasts(self.forecasts(), resamples=250, seed=33)
