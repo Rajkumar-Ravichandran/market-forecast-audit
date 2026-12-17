@@ -96,7 +96,9 @@ def evaluate_forecasts(
         baseline_keys = set(baseline)
         shared = sorted(model_keys & baseline_keys)
         if not shared:
-            raise ValueError(f"model {model_name!r} has no forecast origins in common with the baseline")
+            raise ValueError(
+                f"model {model_name!r} has no forecast origins in common with the baseline"
+            )
         panel_coverage = _panel_coverage(baseline_keys, model_keys)
         panel_coverage["by_horizon"] = {
             str(horizon): _panel_coverage(
@@ -118,7 +120,9 @@ def evaluate_forecasts(
             ):
                 raise ValueError(f"actual or origin prices differ for paired forecast {key}")
             actual_return = math.log(model_row.actual_close / model_row.origin_close)
-            model_error = abs(math.log(model_row.predicted_close / model_row.origin_close) - actual_return)
+            model_error = abs(
+                math.log(model_row.predicted_close / model_row.origin_close) - actual_return
+            )
             baseline_error = abs(
                 math.log(baseline_row.predicted_close / baseline_row.origin_close) - actual_return
             )
@@ -180,7 +184,7 @@ def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
     absolute_errors: list[float] = []
     squared_errors: list[float] = []
     direction_hits: list[bool] = []
-    grouped: dict[datetime, list[Forecast]] = defaultdict(list)
+    grouped: dict[tuple[datetime, int], list[Forecast]] = defaultdict(list)
     for row in rows:
         actual_return = math.log(row.actual_close / row.origin_close)
         predicted_return = math.log(row.predicted_close / row.origin_close)
@@ -188,7 +192,7 @@ def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
         absolute_errors.append(abs(error))
         squared_errors.append(error * error)
         direction_hits.append((predicted_return >= 0) == (actual_return >= 0))
-        grouped[_canonical_timestamp(row.target_timestamp)].append(row)
+        grouped[(_canonical_timestamp(row.target_timestamp), row.horizon)].append(row)
 
     rank_correlations: list[float] = []
     for same_date in grouped.values():
@@ -208,7 +212,7 @@ def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
         "mean_cross_sectional_rank_ic": (
             float(np.mean(rank_correlations)) if rank_correlations else None
         ),
-        "rank_ic_date_count": len(rank_correlations),
+        "rank_ic_panel_count": len(rank_correlations),
     }
 
 
@@ -230,9 +234,7 @@ def _slice_metrics(
         "by_horizon": {
             str(key): _model_metrics(value) for key, value in sorted(by_horizon.items())
         },
-        "by_target_year": {
-            key: _model_metrics(value) for key, value in sorted(by_year.items())
-        },
+        "by_target_year": {key: _model_metrics(value) for key, value in sorted(by_year.items())},
         "by_cross_sectional_dispersion": {
             key: _model_metrics(value) for key, value in sorted(by_dispersion.items())
         },
@@ -318,9 +320,7 @@ def _block_bootstrap_interval(
     dates = sorted(daily_differences)
     if len(dates) < 2:
         raise ValueError("paired block bootstrap requires at least two target dates")
-    daily_values = np.array(
-        [np.mean(daily_differences[date]) for date in dates], dtype=float
-    )
+    daily_values = np.array([np.mean(daily_differences[date]) for date in dates], dtype=float)
     block_length = min(block_length, len(dates))
     rng = np.random.default_rng(seed)
     means = np.empty(resamples, dtype=float)

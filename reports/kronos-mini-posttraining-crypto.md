@@ -44,7 +44,7 @@ The paired 95% interval remains above zero for both Kronos-mini and historical d
 - Forecast horizon: five daily steps, sampled every five days.
 - Context: 90 daily bars.
 - Model: `NeoQuasar/Kronos-mini`, one sample, temperature `0.6`, top-p `0.9`, CPU, seed `113`.
-- Scores: log-return MAE and RMSE, direction accuracy, and daily cross-sectional RankIC. A date has RankIC only when at least three assets have non-constant ranks.
+- Scores: log-return MAE and RMSE, direction accuracy, and daily cross-sectional RankIC. A target-date and horizon panel has RankIC only when at least three assets have non-constant ranks. This report uses one horizon.
 - Uncertainty: 10,000 paired circular bootstrap resamples of four consecutive target dates. The implementation first averages error differences across assets within each date, then resamples dates. All assets for one date stay in the same cluster.
 - Data snapshot: [`Speirsy11/crypto-dataset` commit `841a927536188d93d0e7d982654d7672d6c850a1](https://github.com/Speirsy11/crypto-dataset/tree/841a927536188d93d0e7d982654d7672d6c850a1). Its [license file at that commit](https://github.com/Speirsy11/crypto-dataset/blob/841a927536188d93d0e7d982654d7672d6c850a1/DATA_LICENSE) states CC0-1.0. The download script verifies the Git LFS pointer hash and byte count before it reads each partition.
 - Model license: the [Kronos repository](https://github.com/shiyu-coder/Kronos) and [Kronos-mini model card](https://huggingface.co/NeoQuasar/Kronos-mini) state MIT. The audit does not include model source code or model weights.

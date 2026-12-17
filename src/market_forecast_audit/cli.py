@@ -195,7 +195,7 @@ def main() -> None:
             seed=args.seed,
         )
         report = {
-            "schema_version": 1,
+            "schema_version": 2,
             "tool_version": __version__,
             "input_sha256": [_sha256(path) for path in args.forecasts],
             "forecast_run_metadata": [
@@ -237,7 +237,7 @@ def _run_demo(output_dir: Path, seed: int) -> None:
     write_forecasts(forecast_path, forecasts)
     result = evaluate_forecasts(forecasts, block_length=5, resamples=1_000, seed=seed)
     report = {
-        "schema_version": 1,
+        "schema_version": 2,
         "tool_version": __version__,
         "data_notice": "Deterministic synthetic data for a software smoke test. Not market evidence.",
         "input_sha256": _sha256(prices_path),

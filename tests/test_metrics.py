@@ -17,9 +17,7 @@ class ForecastEvaluationTests(unittest.TestCase):
             target = (start + timedelta(days=day + 1)).isoformat()
             for asset_index, asset in enumerate(("AAA", "BBB", "CCC")):
                 actual = 100 * actual_factors[asset_index]
-                rows.append(
-                    Forecast(asset, origin, target, 1, 100, actual, "last-value", 100)
-                )
+                rows.append(Forecast(asset, origin, target, 1, 100, actual, "last-value", 100))
                 rows.append(
                     Forecast(
                         asset,
@@ -40,7 +38,7 @@ class ForecastEvaluationTests(unittest.TestCase):
         candidate = report["models"]["candidate"]
         self.assertEqual(candidate["forecast_count"], 24)
         self.assertAlmostEqual(candidate["mean_cross_sectional_rank_ic"], 1.0)
-        self.assertEqual(candidate["rank_ic_date_count"], 8)
+        self.assertEqual(candidate["rank_ic_panel_count"], 8)
         interval = report["paired_comparisons"]["candidate"]["mae_delta_ci"]
         self.assertLess(interval["mean_delta"], 0)
         self.assertLessEqual(interval["lower"], interval["mean_delta"])
@@ -73,9 +71,7 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertEqual(slices["by_horizon"]["1"]["forecast_count"], 24)
         self.assertEqual(slices["by_target_year"]["2025"]["forecast_count"], 24)
         dispersion = slices["by_cross_sectional_dispersion"]
-        self.assertEqual(
-            sum(group["rank_ic_date_count"] for group in dispersion.values()), 8
-        )
+        self.assertEqual(sum(group["rank_ic_panel_count"] for group in dispersion.values()), 8)
         self.assertEqual(set(dispersion), {"low", "middle", "high"})
 
     def test_reports_target_year_slices_across_a_calendar_boundary(self):
@@ -110,7 +106,7 @@ class ForecastEvaluationTests(unittest.TestCase):
 
         report = evaluate_forecasts(rows, resamples=100)
 
-        self.assertEqual(report["models"]["candidate"]["rank_ic_date_count"], 2)
+        self.assertEqual(report["models"]["candidate"]["rank_ic_panel_count"], 2)
         self.assertAlmostEqual(report["models"]["candidate"]["mean_cross_sectional_rank_ic"], 1.0)
 
     def test_canonicalizes_offsets_before_pairing_and_diagnostic_slices(self):
@@ -135,10 +131,34 @@ class ForecastEvaluationTests(unittest.TestCase):
         comparison = report["paired_comparisons"]["candidate"]
         self.assertTrue(comparison["panel_coverage"]["complete_match"])
         self.assertEqual(comparison["paired_forecasts"], 9)
-        self.assertEqual(report["models"]["candidate"]["rank_ic_date_count"], 3)
+        self.assertEqual(report["models"]["candidate"]["rank_ic_panel_count"], 3)
         dispersion = report["slice_metrics"]["candidate"]["by_cross_sectional_dispersion"]
         self.assertEqual(set(dispersion), {"low", "middle", "high"})
         self.assertEqual(sum(group["forecast_count"] for group in dispersion.values()), 9)
+
+    def test_rank_ic_does_not_mix_different_horizons_on_the_same_target_date(self):
+        rows = []
+        actuals = (110, 120, 130)
+        for target_day in (10, 11):
+            target_time = datetime(2025, 1, target_day, tzinfo=UTC)
+            target = target_time.isoformat()
+            for horizon, predictions in ((1, actuals), (5, tuple(reversed(actuals)))):
+                origin = (target_time - timedelta(days=horizon)).isoformat()
+                for asset, actual, predicted in zip(("AAA", "BBB", "CCC"), actuals, predictions):
+                    rows.append(
+                        Forecast(asset, origin, target, horizon, 100, actual, "last-value", 100)
+                    )
+                    rows.append(
+                        Forecast(
+                            asset, origin, target, horizon, 100, actual, "candidate", predicted
+                        )
+                    )
+
+        report = evaluate_forecasts(rows, resamples=100)
+
+        candidate = report["models"]["candidate"]
+        self.assertEqual(candidate["rank_ic_panel_count"], 4)
+        self.assertAlmostEqual(candidate["mean_cross_sectional_rank_ic"], 0.0)
 
     def test_rejects_mixed_naive_and_timezone_aware_timestamps(self):
         rows = self.forecasts(dates=3)
@@ -198,9 +218,9 @@ class ForecastEvaluationTests(unittest.TestCase):
             for horizon, origin_offset, candidate_price in ((1, 4, 110), (5, 0, 130)):
                 origin = (start + timedelta(days=day + origin_offset)).isoformat()
                 for model, predicted in (("last-value", 100), ("candidate", candidate_price)):
-                    rows.append(Forecast(
-                        "AAA", origin, target, horizon, 100, 110, model, predicted
-                    ))
+                    rows.append(
+                        Forecast("AAA", origin, target, horizon, 100, 110, model, predicted)
+                    )
 
         report = evaluate_forecasts(rows, resamples=200, seed=41)
         comparison = report["paired_comparisons"]["candidate"]
@@ -309,7 +329,9 @@ class ForecastEvaluationTests(unittest.TestCase):
     def test_rejects_non_positive_forecast_prices(self):
         row = Forecast("AAA", "2025-01-01", "2025-01-02", 1, 100, 99, "x", 0)
         with self.assertRaisesRegex(ValueError, "finite and positive"):
-            evaluate_forecasts([row, Forecast("AAA", "2025-01-01", "2025-01-02", 1, 100, 99, "last-value", 100)])
+            evaluate_forecasts(
+                [row, Forecast("AAA", "2025-01-01", "2025-01-02", 1, 100, 99, "last-value", 100)]
+            )
 
 
 if __name__ == "__main__":
