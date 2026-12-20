@@ -195,7 +195,12 @@ def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
         grouped[(_canonical_timestamp(row.target_timestamp), row.horizon)].append(row)
 
     rank_correlations: list[float] = []
+    ambiguous_rank_ic_panel_count = 0
     for same_date in grouped.values():
+        assets = [row.asset for row in same_date]
+        if len(set(assets)) != len(assets):
+            ambiguous_rank_ic_panel_count += 1
+            continue
         if len(same_date) < 3:
             continue
         actual = [math.log(row.actual_close / row.origin_close) for row in same_date]
@@ -213,6 +218,7 @@ def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
             float(np.mean(rank_correlations)) if rank_correlations else None
         ),
         "rank_ic_panel_count": len(rank_correlations),
+        "ambiguous_rank_ic_panel_count": ambiguous_rank_ic_panel_count,
     }
 
 

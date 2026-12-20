@@ -160,6 +160,23 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertEqual(candidate["rank_ic_panel_count"], 4)
         self.assertAlmostEqual(candidate["mean_cross_sectional_rank_ic"], 0.0)
 
+    def test_rank_ic_skips_panel_with_duplicate_asset_forecast(self):
+        rows = self.forecasts(dates=3)
+        duplicate = next(
+            row for row in rows
+            if row.model == "candidate" and row.asset == "AAA"
+        )
+        rows.append(replace(duplicate, origin_timestamp="2024-12-31T00:00:00+00:00"))
+
+        report = evaluate_forecasts(rows, resamples=100)
+
+        candidate = report["models"]["candidate"]
+        self.assertEqual(candidate["rank_ic_panel_count"], 2)
+        self.assertEqual(candidate["ambiguous_rank_ic_panel_count"], 1)
+        self.assertEqual(
+            report["models"]["last-value"]["ambiguous_rank_ic_panel_count"], 0
+        )
+
     def test_rejects_mixed_naive_and_timezone_aware_timestamps(self):
         rows = self.forecasts(dates=3)
         rows[0] = replace(
