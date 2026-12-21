@@ -95,6 +95,8 @@ def evaluate_forecasts(
     dispersion_labels = _dispersion_labels(by_model[baseline_name])
     comparisons: dict[str, object] = {}
     slices: dict[str, object] = {}
+    daily_differences_by_model: dict[str, dict[str, list[float]]] = {}
+    horizon_differences_by_model: dict[str, dict[int, dict[str, list[float]]]] = {}
     for model_name, model_rows in sorted(by_model.items()):
         slices[model_name] = _slice_metrics(model_rows, dispersion_labels)
         if model_name == baseline_name:
@@ -140,6 +142,10 @@ def evaluate_forecasts(
             target_date = model_row.target_timestamp[:10]
             daily_differences[target_date].append(difference)
             differences_by_horizon[model_row.horizon][target_date].append(difference)
+        daily_differences_by_model[model_name] = dict(daily_differences)
+        horizon_differences_by_model[model_name] = {
+            horizon: dict(values) for horizon, values in differences_by_horizon.items()
+        }
         comparison: dict[str, object] = {
             "against": baseline_name,
             "paired_forecasts": len(shared),
@@ -173,6 +179,14 @@ def evaluate_forecasts(
             )
         comparisons[model_name] = comparison
 
+    selection_adjustment = _apply_selection_adjustment(
+        comparisons,
+        daily_differences_by_model,
+        horizon_differences_by_model,
+        resamples=resamples,
+        seed=seed,
+    )
+
     return {
         "baseline": baseline_name,
         "origin_date_range": [
@@ -186,7 +200,118 @@ def evaluate_forecasts(
         "models": metrics,
         "slice_metrics": slices,
         "paired_comparisons": comparisons,
+        "selection_adjustment": selection_adjustment,
         "interpretation": "Negative MAE delta favors the compared model. Forecast scores do not establish trading returns.",
+    }
+
+
+def _apply_selection_adjustment(
+    comparisons: dict[str, object],
+    daily_differences_by_model: dict[str, dict[str, list[float]]],
+    horizon_differences_by_model: dict[str, dict[int, dict[str, list[float]]]],
+    *,
+    resamples: int,
+    seed: int,
+) -> dict[str, object]:
+    """Attach Bonferroni-corrected date-block intervals to evaluated comparisons."""
+    model_names = sorted(
+        name for name, values in daily_differences_by_model.items() if len(values) >= 2
+    )
+    overall = _selection_family(model_names, resamples=resamples)
+    if overall["status"] == "evaluated":
+        family_size = int(overall["comparison_count"])
+        confidence = 1 - 0.05 / family_size
+        for model_name in model_names:
+            interval = _block_bootstrap_interval(
+                daily_differences_by_model[model_name],
+                block_length=int(comparisons[model_name]["mae_delta_ci"]["block_length"]),
+                resamples=resamples,
+                seed=seed,
+                confidence_level=confidence,
+            )
+            comparisons[model_name]["selection_adjusted_mae_delta_ci"] = {
+                **_bootstrap_as_dict(interval),
+                "familywise_confidence_level": 0.95,
+                "family_comparison_count": family_size,
+                "method": "Bonferroni-corrected circular date-block bootstrap percentiles",
+            }
+
+    horizon_comparisons: dict[int, list[tuple[str, dict[str, list[float]]]]] = defaultdict(list)
+    for model_name, horizon_values in horizon_differences_by_model.items():
+        for horizon, values in horizon_values.items():
+            if len(values) >= 2:
+                horizon_comparisons[horizon].append((model_name, values))
+
+    # The horizon family includes every evaluated candidate-by-horizon result. This corrects
+    # for choosing either a candidate or a horizon after inspection of this report.
+    horizon_pairs = [
+        (horizon, model_name, values)
+        for horizon in sorted(horizon_comparisons)
+        for model_name, values in sorted(horizon_comparisons[horizon])
+    ]
+    horizon_family = _selection_family(
+        [f"{model_name}@{horizon}" for horizon, model_name, _ in horizon_pairs],
+        resamples=resamples,
+    )
+    if horizon_family["status"] == "evaluated":
+        family_size = int(horizon_family["comparison_count"])
+        confidence = 1 - 0.05 / family_size
+        for horizon, model_name, values in horizon_pairs:
+            target = comparisons[model_name]["by_horizon"][str(horizon)]
+            block_length = int(target["mae_delta_ci"]["block_length"])
+            interval = _block_bootstrap_interval(
+                values,
+                block_length=block_length,
+                resamples=resamples,
+                seed=seed,
+                confidence_level=confidence,
+            )
+            target["selection_adjusted_mae_delta_ci"] = {
+                **_bootstrap_as_dict(interval),
+                "familywise_confidence_level": 0.95,
+                "family_comparison_count": family_size,
+                "method": "Bonferroni-corrected circular date-block bootstrap percentiles",
+            }
+
+    return {
+        "method": "Bonferroni-corrected circular date-block bootstrap percentiles",
+        "familywise_confidence_level": 0.95,
+        "overall_model_family": overall,
+        "candidate_by_horizon_family": horizon_family,
+        "scope": (
+            "The overall family adjusts across evaluated candidate models. The horizon family "
+            "adjusts across all evaluated candidate-by-horizon comparisons in this report. "
+            "Intervals are conditional on the supplied forecasts and do not account for prior "
+            "model, asset, or dataset selection."
+        ),
+    }
+
+
+def _selection_family(model_names: list[str], *, resamples: int) -> dict[str, object]:
+    family_size = len(model_names)
+    if family_size < 2:
+        return {
+            "status": "not_needed",
+            "comparison_count": family_size,
+            "candidate_comparisons": model_names,
+            "reason": "selection adjustment requires at least two evaluated comparisons",
+        }
+    tail_probability = 0.05 / (2 * family_size)
+    expected_tail_draws = resamples * tail_probability
+    if expected_tail_draws < 10:
+        return {
+            "status": "insufficient_resamples",
+            "comparison_count": family_size,
+            "candidate_comparisons": model_names,
+            "expected_tail_draws": expected_tail_draws,
+            "minimum_expected_tail_draws": 10,
+            "reason": "increase --resamples to estimate Bonferroni-adjusted interval tails",
+        }
+    return {
+        "status": "evaluated",
+        "comparison_count": family_size,
+        "candidate_comparisons": model_names,
+        "expected_tail_draws": expected_tail_draws,
     }
 
 
@@ -389,7 +514,12 @@ def _spearman(left: list[float], right: list[float]) -> float | None:
 
 
 def _block_bootstrap_interval(
-    daily_differences: dict[str, list[float]], *, block_length: int, resamples: int, seed: int
+    daily_differences: dict[str, list[float]],
+    *,
+    block_length: int,
+    resamples: int,
+    seed: int,
+    confidence_level: float = 0.95,
 ) -> BootstrapInterval:
     dates = sorted(daily_differences)
     if len(dates) < 2:
@@ -404,7 +534,8 @@ def _block_bootstrap_interval(
             start = int(rng.integers(0, len(dates)))
             selected.extend((start + offset) % len(dates) for offset in range(block_length))
         means[sample_index] = daily_values[selected[: len(dates)]].mean()
-    lower, upper = np.quantile(means, (0.025, 0.975))
+    tail_probability = (1 - confidence_level) / 2
+    lower, upper = np.quantile(means, (tail_probability, 1 - tail_probability))
     return BootstrapInterval(
         mean_delta=float(daily_values.mean()),
         lower=float(lower),
