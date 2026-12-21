@@ -64,7 +64,7 @@ def render_audit_svg(report: dict[str, Any]) -> str:
         '<rect width="100%" height="100%" rx="24" fill="#f4f7fb"/>',
         ('<text x="44" y="58" fill="#152238" font-family="-apple-system, BlinkMacSystemFont, '
         'Segoe UI, sans-serif" font-size="27" font-weight="700">'
-        'Forecast accuracy: simple baselines and Kronos</text>'),
+        'Forecast accuracy comparison</text>'),
         (f'<text x="46" y="88" fill="#516176" font-family="-apple-system, BlinkMacSystemFont, '
         f'Segoe UI, sans-serif" font-size="15">Log-return MAE · {html.escape(horizon_label)} · '
         'lower is better</text>'),

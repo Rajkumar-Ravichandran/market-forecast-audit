@@ -26,6 +26,8 @@ class AuditSvgTests(unittest.TestCase):
         root = ET.fromstring(svg)
 
         self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+        self.assertIn("Forecast accuracy comparison", svg)
+        self.assertNotIn("simple baselines and Kronos", svg)
         self.assertIn("5-step horizon", svg)
         self.assertIn("model &lt;candidate&gt;", svg)
         self.assertIn("same as baseline", svg)
