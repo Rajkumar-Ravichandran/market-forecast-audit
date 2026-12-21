@@ -127,7 +127,9 @@ def evaluate_forecasts(
                 math.log(baseline_row.predicted_close / baseline_row.origin_close) - actual_return
             )
             difference = model_error - baseline_error
-            target_date = model_row.target_timestamp
+            # Bootstrap units are calendar dates, not exact forecast timestamps.
+            # Several intraday forecasts on one day must stay in the same cluster.
+            target_date = model_row.target_timestamp[:10]
             daily_differences[target_date].append(difference)
             differences_by_horizon[model_row.horizon][target_date].append(difference)
         comparison: dict[str, object] = {

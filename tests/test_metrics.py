@@ -74,6 +74,33 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertEqual(sum(group["rank_ic_panel_count"] for group in dispersion.values()), 8)
         self.assertEqual(set(dispersion), {"low", "middle", "high"})
 
+    def test_bootstrap_keeps_intraday_forecasts_in_one_calendar_date_cluster(self):
+        rows = []
+        start = datetime(2025, 1, 1, tzinfo=UTC)
+        for day in range(2):
+            for hour in range(3):
+                target = start + timedelta(days=day, hours=hour + 1)
+                origin = target - timedelta(hours=1)
+                for model, predicted in (("last-value", 100), ("candidate", 101)):
+                    rows.append(
+                        Forecast(
+                            "AAA",
+                            origin.isoformat(),
+                            target.isoformat(),
+                            1,
+                            100,
+                            102,
+                            model,
+                            predicted,
+                        )
+                    )
+
+        report = evaluate_forecasts(rows, resamples=100, seed=17)
+
+        comparison = report["paired_comparisons"]["candidate"]
+        self.assertEqual(comparison["mae_delta_ci"]["date_count"], 2)
+        self.assertEqual(comparison["by_horizon"]["1"]["target_date_count"], 2)
+
     def test_reports_target_year_slices_across_a_calendar_boundary(self):
         start = datetime(2025, 12, 30, tzinfo=UTC)
         report = evaluate_forecasts(self.forecasts(dates=4, start=start), resamples=200, seed=19)
