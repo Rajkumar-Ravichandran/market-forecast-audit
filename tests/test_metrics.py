@@ -32,6 +32,35 @@ class ForecastEvaluationTests(unittest.TestCase):
                 )
         return rows
 
+    def multiple_candidate_forecasts(self, dates=12):
+        rows = []
+        start = datetime(2025, 1, 1, tzinfo=UTC)
+        for day in range(dates):
+            origin = start + timedelta(days=day)
+            for horizon in (1, 5):
+                target = origin + timedelta(days=horizon)
+                actual = 100 + day + horizon * 0.3
+                offset_a = 0.1 if day % 2 == 0 else 0.6
+                offset_b = 0.2 if day % 3 else 0.8
+                for model, predicted in (
+                    ("last-value", 100 + day),
+                    ("candidate-a", actual + offset_a),
+                    ("candidate-b", actual + offset_b),
+                ):
+                    rows.append(
+                        Forecast(
+                            "AAA",
+                            origin.isoformat(),
+                            target.isoformat(),
+                            horizon,
+                            100 + day,
+                            actual,
+                            model,
+                            predicted,
+                        )
+                    )
+        return rows
+
     def test_reports_return_metrics_rank_ic_and_paired_uncertainty(self):
         report = evaluate_forecasts(self.forecasts(), resamples=200, seed=17)
 
@@ -80,6 +109,46 @@ class ForecastEvaluationTests(unittest.TestCase):
         dispersion = slices["by_cross_sectional_dispersion"]
         self.assertEqual(sum(group["rank_ic_panel_count"] for group in dispersion.values()), 8)
         self.assertEqual(set(dispersion), {"low", "middle", "high"})
+
+    def test_selection_adjustment_covers_model_and_horizon_choices(self):
+        report = evaluate_forecasts(self.multiple_candidate_forecasts(), resamples=2_000, seed=29)
+
+        selection = report["selection_adjustment"]
+        self.assertEqual(
+            selection["method"],
+            "Bonferroni-corrected circular date-block bootstrap percentiles",
+        )
+        self.assertEqual(selection["overall_model_family"]["status"], "evaluated")
+        self.assertEqual(selection["overall_model_family"]["comparison_count"], 2)
+        self.assertEqual(selection["candidate_by_horizon_family"]["status"], "evaluated")
+        self.assertEqual(selection["candidate_by_horizon_family"]["comparison_count"], 4)
+
+        for model_name in ("candidate-a", "candidate-b"):
+            comparison = report["paired_comparisons"][model_name]
+            pointwise = comparison["mae_delta_ci"]
+            adjusted = comparison["selection_adjusted_mae_delta_ci"]
+            self.assertLessEqual(adjusted["lower"], pointwise["lower"])
+            self.assertGreaterEqual(adjusted["upper"], pointwise["upper"])
+            self.assertEqual(adjusted["family_comparison_count"], 2)
+            for horizon in ("1", "5"):
+                pointwise = comparison["by_horizon"][horizon]["mae_delta_ci"]
+                adjusted = comparison["by_horizon"][horizon]["selection_adjusted_mae_delta_ci"]
+                self.assertLessEqual(adjusted["lower"], pointwise["lower"])
+                self.assertGreaterEqual(adjusted["upper"], pointwise["upper"])
+                self.assertEqual(adjusted["family_comparison_count"], 4)
+
+    def test_selection_adjustment_reports_when_bootstrap_tail_is_too_small(self):
+        report = evaluate_forecasts(self.multiple_candidate_forecasts(), resamples=100, seed=29)
+
+        selection = report["selection_adjustment"]
+        self.assertEqual(selection["overall_model_family"]["status"], "insufficient_resamples")
+        self.assertEqual(
+            selection["candidate_by_horizon_family"]["status"], "insufficient_resamples"
+        )
+        for comparison in report["paired_comparisons"].values():
+            self.assertNotIn("selection_adjusted_mae_delta_ci", comparison)
+            for horizon in comparison["by_horizon"].values():
+                self.assertNotIn("selection_adjusted_mae_delta_ci", horizon)
 
     def test_bootstrap_keeps_intraday_forecasts_in_one_calendar_date_cluster(self):
         rows = []

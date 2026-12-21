@@ -32,7 +32,48 @@ class AuditSvgTests(unittest.TestCase):
         self.assertIn("model &lt;candidate&gt;", svg)
         self.assertIn("same as baseline", svg)
         self.assertIn("horizon-specific results", svg)
+        self.assertIn("pointwise paired bootstrap intervals", svg)
         self.assertIn("cx=\"971.6\"", svg)
+
+    def test_uses_selection_adjusted_intervals_when_the_family_is_evaluated(self):
+        report = {
+            "baseline": "last-value",
+            "models": {
+                "last-value": {"log_return_mae": 0.05},
+                "candidate-a": {"log_return_mae": 0.04},
+                "candidate-b": {"log_return_mae": 0.06},
+            },
+            "paired_comparisons": {
+                "candidate-a": {
+                    "mae_delta_ci": {"lower": -0.02, "mean_delta": -0.01, "upper": 0.0},
+                    "selection_adjusted_mae_delta_ci": {
+                        "lower": -0.08,
+                        "mean_delta": -0.01,
+                        "upper": 0.06,
+                    },
+                },
+                "candidate-b": {
+                    "mae_delta_ci": {"lower": 0.01, "mean_delta": 0.02, "upper": 0.03},
+                    "selection_adjusted_mae_delta_ci": {
+                        "lower": -0.04,
+                        "mean_delta": 0.02,
+                        "upper": 0.08,
+                    },
+                },
+            },
+            "selection_adjustment": {
+                "overall_model_family": {"status": "evaluated"},
+            },
+            "slice_metrics": {
+                "candidate-a": {"by_horizon": {"1": {}}},
+                "candidate-b": {"by_horizon": {"1": {}}},
+            },
+        }
+
+        svg = render_audit_svg(report)
+
+        self.assertIn("Bonferroni-adjusted 95% familywise intervals", svg)
+        self.assertNotIn("pointwise paired bootstrap intervals", svg)
 
     def test_rejects_invalid_metric_and_interval(self):
         with self.assertRaisesRegex(ValueError, "finite, non-negative MAE"):

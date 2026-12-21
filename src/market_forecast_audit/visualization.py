@@ -28,8 +28,18 @@ def render_audit_svg(report: dict[str, Any]) -> str:
     intervals: list[tuple[str, float, float, float]] = []
     if not isinstance(comparisons, dict):
         raise TypeError("paired_comparisons must be an object")
+    selection = report.get("selection_adjustment", {})
+    overall_family = selection.get("overall_model_family", {})
+    use_adjusted = isinstance(overall_family, dict) and overall_family.get("status") == "evaluated"
     for name, comparison in comparisons.items():
-        interval = comparison.get("mae_delta_ci", {})
+        interval_key = "selection_adjusted_mae_delta_ci" if use_adjusted else "mae_delta_ci"
+        interval = comparison.get(interval_key, {})
+        if not isinstance(interval, dict) or not {
+            "lower",
+            "mean_delta",
+            "upper",
+        }.issubset(interval):
+            continue
         low = interval.get("lower")
         mean = interval.get("mean_delta")
         high = interval.get("upper")
@@ -51,6 +61,11 @@ def render_audit_svg(report: dict[str, Any]) -> str:
         if len(horizon_keys) == 1
         else "all evaluated horizons"
     )
+    interval_label = (
+        "Bonferroni-adjusted 95% familywise intervals"
+        if use_adjusted
+        else "pointwise paired bootstrap intervals"
+    )
 
     width, height = 1120, 610
     parts = [
@@ -59,7 +74,7 @@ def render_audit_svg(report: dict[str, Any]) -> str:
         '<title id="chart-title">Forecast error and paired baseline comparison</title>',
         ('<desc id="chart-description">'
         'Horizontal bars show log-return mean absolute error. The second panel shows '
-        'paired error differences from the selected baseline and their confidence intervals.'
+        f'paired error differences from the selected baseline and {interval_label}.'
         '</desc>'),
         '<rect width="100%" height="100%" rx="24" fill="#f4f7fb"/>',
         ('<text x="44" y="58" fill="#152238" font-family="-apple-system, BlinkMacSystemFont, '
@@ -164,9 +179,9 @@ def render_audit_svg(report: dict[str, Any]) -> str:
             ('<text x="48" y="548" fill="#516176" font-family="-apple-system, BlinkMacSystemFont, '
             'Segoe UI, sans-serif" font-size="13">Positive error change favors the baseline. '
             'Bars show absolute MAE.</text>'),
-            ('<text x="48" y="574" fill="#516176" font-family="-apple-system, BlinkMacSystemFont, '
-            'Segoe UI, sans-serif" font-size="13">Paired intervals use circular target-date blocks '
-            'and pool horizons; see JSON for horizon-specific results. Forecast scores are not '
+            (f'<text x="48" y="574" fill="#516176" font-family="-apple-system, BlinkMacSystemFont, '
+            f'Segoe UI, sans-serif" font-size="13">{interval_label}; target-date blocks pool '
+            'horizons here. See JSON for horizon-specific results. Forecast scores are not '
             'trading returns.</text>'),
             "</svg>",
         ]
