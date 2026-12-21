@@ -82,7 +82,15 @@ def evaluate_forecasts(
     if baseline_name not in by_model:
         raise ValueError(f"baseline model {baseline_name!r} is missing")
 
-    metrics = {name: _model_metrics(model_rows) for name, model_rows in sorted(by_model.items())}
+    metrics = {
+        name: _model_metrics(
+            model_rows,
+            rank_ic_block_length=block_length,
+            rank_ic_resamples=resamples,
+            rank_ic_seed=seed,
+        )
+        for name, model_rows in sorted(by_model.items())
+    }
     baseline = _index_forecasts(by_model[baseline_name])
     dispersion_labels = _dispersion_labels(by_model[baseline_name])
     comparisons: dict[str, object] = {}
@@ -182,7 +190,13 @@ def evaluate_forecasts(
     }
 
 
-def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
+def _model_metrics(
+    rows: list[Forecast],
+    *,
+    rank_ic_block_length: int | None = None,
+    rank_ic_resamples: int = 2_000,
+    rank_ic_seed: int = 113,
+) -> dict[str, object]:
     absolute_errors: list[float] = []
     squared_errors: list[float] = []
     direction_hits: list[bool] = []
@@ -197,6 +211,7 @@ def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
         grouped[(_canonical_timestamp(row.target_timestamp), row.horizon)].append(row)
 
     rank_correlations: list[float] = []
+    rank_ic_by_date: dict[str, list[float]] = defaultdict(list)
     ambiguous_rank_ic_panel_count = 0
     for same_date in grouped.values():
         assets = [row.asset for row in same_date]
@@ -210,8 +225,9 @@ def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
         correlation = _spearman(actual, predicted)
         if correlation is not None:
             rank_correlations.append(correlation)
+            rank_ic_by_date[same_date[0].target_timestamp[:10]].append(correlation)
 
-    return {
+    result: dict[str, object] = {
         "forecast_count": len(rows),
         "log_return_mae": float(np.mean(absolute_errors)),
         "log_return_rmse": float(np.sqrt(np.mean(squared_errors))),
@@ -221,6 +237,56 @@ def _model_metrics(rows: list[Forecast]) -> dict[str, float | int | None]:
         ),
         "rank_ic_panel_count": len(rank_correlations),
         "ambiguous_rank_ic_panel_count": ambiguous_rank_ic_panel_count,
+    }
+    if rank_ic_block_length is not None:
+        result["mean_cross_sectional_rank_ic_ci"] = _rank_ic_bootstrap_interval(
+            rank_ic_by_date,
+            block_length=rank_ic_block_length,
+            resamples=rank_ic_resamples,
+            seed=rank_ic_seed,
+        )
+    return result
+
+
+def _rank_ic_bootstrap_interval(
+    panels_by_date: dict[str, list[float]], *, block_length: int, resamples: int, seed: int
+) -> dict[str, float | int | str]:
+    """Estimate RankIC uncertainty by resampling contiguous target-date clusters."""
+    dates = sorted(panels_by_date)
+    panel_count = sum(len(panels_by_date[date]) for date in dates)
+    if len(dates) < 2:
+        return {
+            "status": "not_evaluable",
+            "reason": "date-block bootstrap requires at least two target dates with RankIC",
+            "date_count": len(dates),
+            "panel_count": panel_count,
+        }
+
+    block_length = min(block_length, len(dates))
+    observed = float(np.mean([value for date in dates for value in panels_by_date[date]]))
+    rng = np.random.default_rng(seed)
+    means = np.empty(resamples, dtype=float)
+    for sample_index in range(resamples):
+        selected: list[int] = []
+        while len(selected) < len(dates):
+            start = int(rng.integers(0, len(dates)))
+            selected.extend((start + offset) % len(dates) for offset in range(block_length))
+        values = [
+            value
+            for date_index in selected[: len(dates)]
+            for value in panels_by_date[dates[date_index]]
+        ]
+        means[sample_index] = np.mean(values)
+    lower, upper = np.quantile(means, (0.025, 0.975))
+    return {
+        "status": "evaluated",
+        "mean": observed,
+        "lower": float(lower),
+        "upper": float(upper),
+        "date_count": len(dates),
+        "panel_count": panel_count,
+        "block_length": block_length,
+        "resamples": resamples,
     }
 
 

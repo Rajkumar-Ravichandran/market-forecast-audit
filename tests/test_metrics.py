@@ -39,6 +39,13 @@ class ForecastEvaluationTests(unittest.TestCase):
         self.assertEqual(candidate["forecast_count"], 24)
         self.assertAlmostEqual(candidate["mean_cross_sectional_rank_ic"], 1.0)
         self.assertEqual(candidate["rank_ic_panel_count"], 8)
+        rank_ic_interval = candidate["mean_cross_sectional_rank_ic_ci"]
+        self.assertEqual(rank_ic_interval["status"], "evaluated")
+        self.assertEqual(rank_ic_interval["mean"], candidate["mean_cross_sectional_rank_ic"])
+        self.assertEqual(rank_ic_interval["date_count"], 8)
+        self.assertEqual(rank_ic_interval["panel_count"], 8)
+        self.assertLessEqual(rank_ic_interval["lower"], rank_ic_interval["mean"])
+        self.assertGreaterEqual(rank_ic_interval["upper"], rank_ic_interval["mean"])
         interval = report["paired_comparisons"]["candidate"]["mae_delta_ci"]
         self.assertLess(interval["mean_delta"], 0)
         self.assertLessEqual(interval["lower"], interval["mean_delta"])
@@ -100,6 +107,78 @@ class ForecastEvaluationTests(unittest.TestCase):
         comparison = report["paired_comparisons"]["candidate"]
         self.assertEqual(comparison["mae_delta_ci"]["date_count"], 2)
         self.assertEqual(comparison["by_horizon"]["1"]["target_date_count"], 2)
+
+    def test_rank_ic_interval_resamples_all_horizon_panels_by_target_date(self):
+        rows = []
+        start = datetime(2025, 1, 1, tzinfo=UTC)
+        actual_factors = (1.1, 1.0, 0.9)
+        for day in range(4):
+            horizons = (1, 2) if day == 0 else (1,)
+            for horizon in horizons:
+                target = start + timedelta(days=day + 1)
+                origin = target - timedelta(days=horizon)
+                reverse = horizon == 2
+                candidate_factors = actual_factors[::-1] if reverse else actual_factors
+                for asset, actual_factor, predicted_factor in zip(
+                    ("AAA", "BBB", "CCC"), actual_factors, candidate_factors, strict=True
+                ):
+                    rows.append(
+                        Forecast(
+                            asset,
+                            origin.isoformat(),
+                            target.isoformat(),
+                            horizon,
+                            100,
+                            100 * actual_factor,
+                            "last-value",
+                            100,
+                        )
+                    )
+                    rows.append(
+                        Forecast(
+                            asset,
+                            origin.isoformat(),
+                            target.isoformat(),
+                            horizon,
+                            100,
+                            100 * actual_factor,
+                            "candidate",
+                            100 * predicted_factor,
+                        )
+                    )
+
+        report = evaluate_forecasts(rows, resamples=200, seed=29)
+        candidate = report["models"]["candidate"]
+        interval = candidate["mean_cross_sectional_rank_ic_ci"]
+
+        self.assertAlmostEqual(candidate["mean_cross_sectional_rank_ic"], 0.6)
+        self.assertEqual(interval["date_count"], 4)
+        self.assertEqual(interval["panel_count"], 5)
+        self.assertEqual(interval["block_length"], 4)
+        self.assertAlmostEqual(interval["mean"], 0.6)
+        repeated = evaluate_forecasts(rows, resamples=200, seed=29)
+        self.assertEqual(
+            repeated["models"]["candidate"]["mean_cross_sectional_rank_ic_ci"], interval
+        )
+
+    def test_rank_ic_interval_is_not_evaluable_with_one_defined_target_date(self):
+        rows = self.forecasts(dates=2)
+        first_target = next(row.target_timestamp for row in rows if row.model == "candidate")
+        candidate_indices = [
+            index
+            for index, row in enumerate(rows)
+            if row.model == "candidate" and row.target_timestamp == first_target
+        ]
+        for index in candidate_indices:
+            rows[index] = replace(rows[index], predicted_close=100)
+
+        report = evaluate_forecasts(rows, resamples=100)
+        interval = report["models"]["candidate"]["mean_cross_sectional_rank_ic_ci"]
+
+        self.assertEqual(interval["status"], "not_evaluable")
+        self.assertEqual(interval["date_count"], 1)
+        self.assertEqual(interval["panel_count"], 1)
+        self.assertNotIn("lower", interval)
 
     def test_reports_target_year_slices_across_a_calendar_boundary(self):
         start = datetime(2025, 12, 30, tzinfo=UTC)
@@ -189,10 +268,7 @@ class ForecastEvaluationTests(unittest.TestCase):
 
     def test_rank_ic_skips_panel_with_duplicate_asset_forecast(self):
         rows = self.forecasts(dates=3)
-        duplicate = next(
-            row for row in rows
-            if row.model == "candidate" and row.asset == "AAA"
-        )
+        duplicate = next(row for row in rows if row.model == "candidate" and row.asset == "AAA")
         rows.append(replace(duplicate, origin_timestamp="2024-12-31T00:00:00+00:00"))
 
         report = evaluate_forecasts(rows, resamples=100)
@@ -200,9 +276,7 @@ class ForecastEvaluationTests(unittest.TestCase):
         candidate = report["models"]["candidate"]
         self.assertEqual(candidate["rank_ic_panel_count"], 2)
         self.assertEqual(candidate["ambiguous_rank_ic_panel_count"], 1)
-        self.assertEqual(
-            report["models"]["last-value"]["ambiguous_rank_ic_panel_count"], 0
-        )
+        self.assertEqual(report["models"]["last-value"]["ambiguous_rank_ic_panel_count"], 0)
 
     def test_rejects_mixed_naive_and_timezone_aware_timestamps(self):
         rows = self.forecasts(dates=3)
